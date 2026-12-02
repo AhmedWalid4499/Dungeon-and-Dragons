@@ -14,6 +14,7 @@ import { uid as uidSafe } from '../lib/format';
 import { roll } from '@shared/dice';
 import { api, errMsg } from '../lib/api';
 import { keys } from '../lib/queries';
+import { useHomebrewRules } from '../lib/homebrew';
 import { Badge, Button, Field, Input, NumberStepper, Segmented, Select, Textarea, Token, cx } from '../components/ui';
 import type { Character, CharacterData } from '@shared/types';
 
@@ -22,6 +23,7 @@ type Method = 'standard' | 'pointbuy' | 'roll';
 const ICONS = ['⚔️', '🗡️', '🏹', '🛡️', '🔥', '✨', '🌿', '📖', '🎻', '👁️', '🪓', '👊', '🐉', '🌙', '💀', '🦊', '🐺', '🦉', '⚡', '❄️'];
 
 export default function CharacterWizard() {
+  useHomebrewRules();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const campaignId = params.get('campaign');
@@ -208,6 +210,7 @@ export default function CharacterWizard() {
                 <ChoiceCard key={c.name} active={className === c.name} onClick={() => pickClass(c.name)} icon={c.icon} title={c.name} body={c.blurb}
                   meta={[`d${c.hitDie} hit die`, c.primary, c.caster !== 'none' ? 'Spellcaster' : 'Martial']} />
               ))}
+              <MakeOwn kind="class" label="Make your own class" />
             </div>
           )}
 
@@ -217,6 +220,7 @@ export default function CharacterWizard() {
                 <ChoiceCard key={s.name} active={species === s.name} onClick={() => setSpecies(s.name)} icon={s.icon} title={s.name}
                   body={s.traits.length ? s.traits.join(' · ') : 'Homebrew species: add your own traits on the sheet.'} meta={[`Speed ${s.speed} ft`, s.size]} />
               ))}
+              <MakeOwn kind="species" label="Make your own species" />
             </div>
           )}
 
@@ -227,6 +231,7 @@ export default function CharacterWizard() {
                   <ChoiceCard key={b.name} active={background === b.name} onClick={() => pickBackground(b.name)} title={b.name} body={b.blurb}
                     meta={b.skills === 'any' ? ['Any 2 skills'] : b.skills.map((s) => SKILLS[s].name)} />
                 ))}
+                <MakeOwn kind="background" label="Make your own background" />
               </div>
               <div className="card space-y-5 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -460,5 +465,15 @@ function Stat({ label, value }: { label: string; value: number | string }) {
       <div className="text-lg font-bold">{value}</div>
       <div className="text-[10px] uppercase tracking-wider text-muted">{label}</div>
     </div>
+  );
+}
+
+/** Link to the homebrew workshop. Opens in a new tab so the character in progress isn't lost. */
+function MakeOwn({ kind, label }: { kind: string; label: string }) {
+  return (
+    <a href={`/homebrew?new=${kind}`} target="_blank" rel="noreferrer"
+      className="grid min-h-[96px] place-items-center rounded-2xl border border-dashed border-arcane/40 p-4 text-center text-sm font-semibold text-arcane transition hover:border-arcane hover:bg-arcane/5">
+      <span>+ {label}<span className="mt-1 block text-xs font-normal text-muted">Opens the homebrew workshop in a new tab. Come back here when it is saved.</span></span>
+    </a>
   );
 }

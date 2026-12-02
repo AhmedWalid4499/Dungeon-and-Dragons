@@ -62,6 +62,19 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - **NPC generator**: invents an NPC that fits your setting, with appearance, voice, a secret and a hook. Save it to your NPCs in one click.
 - Needs an `ANTHROPIC_API_KEY` (see settings below). Without it, the page explains how to turn it on.
 
+### Homebrew workshop
+- Anyone (DM or player) can make their own **spells, items, monsters, species, classes, backgrounds and feats** on the Homebrew page (top menu, or Reference → Homebrew inside a campaign).
+- Homebrew appears alongside the built-in lists everywhere: the spell list, the item picker, Monsters & encounters, combat, the battle map, and the class, species and background choices when making or editing a character. Homebrew feats can be added from a character's Features tab.
+- **Shared** homebrew is visible to everyone who plays in a campaign with you. Turn sharing off to keep something to yourself (new monsters start private, so players can't peek).
+- Only the author can edit or delete an entry; anyone who can see it can make their own copy to tweak.
+
+### AI character voices (optional)
+- In the table panel, press **Speak**, pick who is talking (an NPC or anyone), choose a male, female or neutral voice, describe how they sound ("gruff old dwarf"), and type the line. **Hear it first** plays it only for you; **Speak to table** puts it in the chat and plays it for everyone.
+- NPCs can have a saved AI voice (DM-only field on the NPC), and the app remembers the voice you last used for each speaker.
+- Lines are marked "AI voice" in the chat. Each device can turn auto-play off.
+- Needs an `OPENAI_API_KEY` (see settings below). It's an OpenAI **API** key from platform.openai.com, which is separate from a ChatGPT subscription and billed per use.
+- OpenAI is retiring its old text-to-speech endpoint on 6 January 2027, so the app uses OpenAI's Realtime API and only falls back to the old endpoint while it still exists.
+
 ### Backups
 - **Settings → Download campaign backup** saves notes, encounters, rumours, maps, handouts and their images to one file.
 - **New campaign → Restore from backup** brings it back as a new campaign. Players join again with the new code.
@@ -139,6 +152,10 @@ Or use your own mail server with `SMTP_URL` (for example `smtps://user:password@
 | `ADMIN_USERNAMES` | (none) | Comma-separated usernames to make site admins |
 | `ANTHROPIC_API_KEY` | (none) | Turns on the AI helpers. Create a key at [console.anthropic.com](https://console.anthropic.com). Usage is billed by Anthropic. |
 | `AI_MODEL` | `claude-opus-5-5` | Claude model used by the AI helpers |
+| `OPENAI_API_KEY` | (none) | Turns on AI character voices. Create a key at [platform.openai.com](https://platform.openai.com). Usage is billed by OpenAI. |
+| `OPENAI_VOICE_ENGINE` | `auto` | `auto` (Realtime API, falling back to the old speech endpoint), `realtime`, or `speech` |
+| `OPENAI_VOICE_MODEL` | `gpt-realtime-2.1-mini` | Realtime model used for voices |
+| `OPENAI_TTS_MODEL` | `gpt-4o-mini-tts` | Model for the old speech endpoint (retired by OpenAI on 6 Jan 2027) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | generated | Keys for push notifications. Generated and saved in the database automatically if not set |
 | `VAPID_SUBJECT` | your `APP_URL` | Contact URL or `mailto:` address sent to push services |
 

@@ -1,13 +1,14 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, LogOut, Swords, Users, ScrollText } from 'lucide-react';
+import { BookOpen, FlaskConical, LogOut, Swords, Users, ScrollText } from 'lucide-react';
 import { useMe, keys } from './lib/queries';
 import { api } from './lib/api';
 import { resetSocket } from './lib/socket';
 import { Avatar, Button, PageLoader, cx } from './components/ui';
 import { Brand, Logo } from './components/Logo';
 import StorageBanner from './components/StorageBanner';
+import { useHomebrewLive, useHomebrewRules } from './lib/homebrew';
 import AuthPage from './pages/AuthPage';
 import HomePage from './pages/HomePage';
 const CharacterWizard = lazy(() => import('./pages/CharacterWizard'));
@@ -18,6 +19,7 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const AccountPage = lazy(() => import('./pages/AccountPage'));
 const SpellsPage = lazy(() => import('./pages/SpellsPage'));
 const PrintCharacter = lazy(() => import('./pages/PrintCharacter'));
+const HomebrewPage = lazy(() => import('./pages/HomebrewPage'));
 
 export default function App() {
   return (
@@ -31,6 +33,9 @@ export default function App() {
 function AppRoutes() {
   const { data: user, isLoading } = useMe();
   const location = useLocation();
+  // Homebrew classes, species and backgrounds join the character rules everywhere.
+  useHomebrewRules();
+  useHomebrewLive();
   // Let the server know our time zone so session emails show local times.
   useEffect(() => {
     if (!user) return;
@@ -68,6 +73,7 @@ function AppRoutes() {
         <Route path="/join" element={<JoinPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/spells" element={<SpellsPage />} />
+        <Route path="/homebrew" element={<HomebrewPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -105,6 +111,7 @@ function MainLayout() {
             <NavLink to="/" end className={navItem}><Swords className="h-4 w-4" /><span className="hidden sm:inline">Campaigns</span></NavLink>
             <NavLink to="/characters" className={navItem}><Users className="h-4 w-4" /><span className="hidden sm:inline">Characters</span></NavLink>
             <NavLink to="/spells" className={navItem}><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">Spells</span></NavLink>
+            <NavLink to="/homebrew" className={navItem}><FlaskConical className="h-4 w-4" /><span className="hidden sm:inline">Homebrew</span></NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => navigate('/join')} className="hidden sm:inline-flex"><ScrollText className="h-4 w-4" />Join with code</Button>

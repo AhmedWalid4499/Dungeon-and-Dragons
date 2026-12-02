@@ -10,6 +10,8 @@ import { schedule } from './scheduleApi';
 import { handouts } from './handoutsApi';
 import { backup } from './backupApi';
 import { ai } from './aiApi';
+import { homebrew } from './homebrewApi';
+import { voice } from './voiceApi';
 import { push, pushTo } from './push';
 import { seedSampleCampaign } from './seed';
 import { roll as rollDice, type RollMode } from '../shared/dice';
@@ -578,6 +580,8 @@ api.use(maps);
 api.use(schedule);
 api.use(backup);
 api.use(ai);
+api.use(homebrew);
+api.use(voice);
 api.use(handouts);
 
 // ---------- characters ----------

@@ -292,6 +292,27 @@ CREATE TABLE IF NOT EXISTS error_log (
   alerted_at BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS error_log_seen ON error_log (last_seen);
+
+CREATE TABLE IF NOT EXISTS homebrew (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  shared BOOLEAN NOT NULL DEFAULT true,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS homebrew_owner ON homebrew (owner_id);
+
+CREATE TABLE IF NOT EXISTS voice_clips (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  bytes BYTEA NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS voice_clips_campaign ON voice_clips (campaign_id, created_at);
 `;
 
 export async function initDb() {

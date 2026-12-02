@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   ArrowLeft, BookOpen, CalendarDays, FileText, Megaphone, Coins, Copy, Crown, Dices, LayoutDashboard, Map, Menu, PanelRightClose, PanelRightOpen, ScrollText, Settings,
-  Shield, Skull, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles, Grid3x3, WandSparkles,
+  Shield, Skull, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles, Grid3x3, WandSparkles, FlaskConical,
 } from 'lucide-react';
 import { useCampaign, useCombat, useMe } from '../lib/queries';
 import { useCampaignLive } from '../lib/live';
@@ -26,6 +26,7 @@ import PlayerOverview from './PlayerOverview';
 const PartyPage = lazy(() => import('./PartyPage'));
 import CombatPage, { CombatWatcher } from './CombatPage';
 const RulesPage = lazy(() => import('./RulesPage'));
+const HomebrewPage = lazy(() => import('../pages/HomebrewPage'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 import TablePanel from './TablePanel';
 import ChooseCharacter from './ChooseCharacter';
@@ -86,6 +87,7 @@ function useNav() {
         { to: 'threads', label: 'Plot threads', icon: Spline },
         { to: 'ai', label: 'AI helpers', icon: Sparkles },
         { section: 'Reference', to: 'spells', label: 'Spells', icon: WandSparkles },
+        { to: 'homebrew', label: 'Homebrew', icon: FlaskConical },
         { to: 'rules', label: 'Quick rules', icon: Scale },
         { section: '', to: 'settings', label: 'Settings', icon: Settings },
       ]
@@ -104,6 +106,7 @@ function useNav() {
         { to: 'locations', label: 'Places', icon: Map },
         { to: 'loot', label: 'Loot', icon: Coins },
         { section: 'Reference', to: 'spells', label: 'Spells', icon: WandSparkles },
+        { to: 'homebrew', label: 'Homebrew', icon: FlaskConical },
         { to: 'rules', label: 'Quick rules', icon: Scale },
         { section: '', to: 'settings', label: 'Settings', icon: Settings },
       ];
@@ -165,6 +168,7 @@ function Layout() {
                 <Route path="party" element={<PartyPage />} />
                 <Route path="combat" element={<CombatPage />} />
                 <Route path="rules" element={<RulesPage />} />
+                <Route path="homebrew" element={<HomebrewPage />} />
                 <Route path="spells" element={<SpellBook />} />
                 {isDm && <Route path="monsters" element={<EncountersPage />} />}
                 {isDm && <Route path="ai" element={<AiPage />} />}

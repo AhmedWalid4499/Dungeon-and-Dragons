@@ -227,7 +227,7 @@ export interface FeedItem {
   campaignId: string;
   userId: string;
   userName: string;
-  type: 'roll' | 'chat' | 'system';
+  type: 'roll' | 'chat' | 'system' | 'voice';
   /** 'dm' = private roll or message to the DM; 'whisper' = private chat between two people. */
   visibility: 'all' | 'dm' | 'whisper';
   toUserId?: string | null;
@@ -237,6 +237,8 @@ export interface FeedItem {
     label?: string;
     characterName?: string;
     roll?: RollResult;
+    /** AI voice line: the clip to play and the voice used. */
+    voice?: { clipId: string; voice: string; speaker?: string };
   };
   createdAt: string;
 }
@@ -259,6 +261,7 @@ export interface SrdSpell {
   higherLevel?: string;
   attack?: 'melee' | 'ranged';
   damage?: { type?: string; bySlot?: Record<string, string>; byCharLevel?: Record<string, string> };
+  homebrew?: HomebrewTag;
 }
 
 // ---------- battle maps ----------
@@ -354,6 +357,7 @@ export interface SrdMonster {
   bonus?: SrdMonsterAction[];
   reactions?: SrdMonsterAction[];
   legendary?: SrdMonsterAction[];
+  homebrew?: HomebrewTag;
 }
 
 /** Equipment or a magic item from the SRD 5.2. */
@@ -379,6 +383,7 @@ export interface SrdItem {
   attune?: boolean;
   meta?: string;
   desc?: string;
+  homebrew?: HomebrewTag;
 }
 
 // ---------- scheduling ----------
@@ -406,4 +411,48 @@ export interface Handout {
   sharedWith: 'all' | string[];
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------- homebrew ----------
+
+export const HOMEBREW_KINDS = ['spell', 'item', 'monster', 'species', 'class', 'background', 'feat'] as const;
+export type HomebrewKind = (typeof HOMEBREW_KINDS)[number];
+
+/** Something a player or DM wrote themselves. `data` has the same shape as the matching SRD entry. */
+export interface HomebrewEntry {
+  id: string;
+  kind: HomebrewKind;
+  ownerId: string;
+  ownerName: string;
+  /** Visible to everyone who plays in a campaign with the author. Otherwise only the author sees it. */
+  shared: boolean;
+  data: Record<string, any> & { name: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Marks a spell, item or monster in a list as homebrew. */
+export interface HomebrewTag {
+  ownerId: string;
+  ownerName: string;
+  shared: boolean;
+}
+
+export interface HomebrewFeat {
+  id: string;
+  name: string;
+  category?: string;
+  prerequisite?: string;
+  repeatable?: boolean;
+  description: string;
+  homebrew?: HomebrewTag;
+}
+
+// ---------- AI voices ----------
+
+export interface VoiceOption {
+  id: string;
+  label: string;
+  group: 'Male' | 'Female' | 'Neutral';
+  hint: string;
 }

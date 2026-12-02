@@ -167,6 +167,38 @@ export const BACKGROUNDS: Record<string, BackgroundInfo> = {
 };
 export const BACKGROUND_NAMES = Object.keys(BACKGROUNDS);
 
+// ---------- homebrew ----------
+
+const BUILT_IN = {
+  classes: new Set(Object.keys(CLASSES)),
+  species: new Set(Object.keys(SPECIES)),
+  backgrounds: new Set(Object.keys(BACKGROUNDS)),
+};
+
+/** Replace the homebrew part of a rules table, keeping built-ins first and "Custom" last. */
+function mergeTable<T extends { name: string }>(table: Record<string, T>, names: string[], builtIn: Set<string>, extra: T[]) {
+  const custom = table.Custom;
+  for (const k of Object.keys(table)) if (!builtIn.has(k) || k === 'Custom') delete table[k];
+  for (const e of extra) {
+    let name = e.name.trim();
+    if (!name) continue;
+    if (table[name] || builtIn.has(name)) name = `${name} (homebrew)`;
+    if (table[name]) continue;
+    table[name] = { ...e, name };
+  }
+  if (custom) table.Custom = custom;
+  names.splice(0, names.length, ...Object.keys(table));
+}
+
+/** Add homebrew classes, species and backgrounds (replacing any added before). */
+export function applyHomebrewRules(hb: { classes: ClassInfo[]; species: SpeciesInfo[]; backgrounds: BackgroundInfo[] }) {
+  mergeTable(CLASSES, CLASS_NAMES, BUILT_IN.classes, hb.classes);
+  mergeTable(SPECIES, SPECIES_NAMES, BUILT_IN.species, hb.species);
+  mergeTable(BACKGROUNDS, BACKGROUND_NAMES, BUILT_IN.backgrounds, hb.backgrounds);
+}
+
+export const isHomebrewRule = (kind: 'classes' | 'species' | 'backgrounds', name: string) => !BUILT_IN[kind].has(name);
+
 export const ALIGNMENTS = [
   'Lawful Good', 'Neutral Good', 'Chaotic Good',
   'Lawful Neutral', 'Neutral', 'Chaotic Neutral',

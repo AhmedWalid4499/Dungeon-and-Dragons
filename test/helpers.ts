@@ -7,11 +7,12 @@ import { join } from 'node:path';
  * Starts the real server on a free port. Uses DATABASE_URL when set (CI runs a Postgres service),
  * otherwise the embedded Postgres (PGlite) in a throwaway folder.
  */
-export async function startServer() {
+export async function startServer(extraEnv: NodeJS.ProcessEnv = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'dhd-test-'));
   const port = 4300 + Math.floor(Math.random() * 600);
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), DATA_DIR: dataDir, NODE_ENV: 'test' };
-  for (const k of ['ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'SMTP_URL', 'SMTP_HOST', 'ADMIN_USERNAMES']) delete env[k];
+  for (const k of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_VOICE_ENGINE', 'RESEND_API_KEY', 'SMTP_URL', 'SMTP_HOST', 'ADMIN_USERNAMES']) delete env[k];
+  Object.assign(env, extraEnv);
   const proc: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   proc.stdout!.on('data', (d) => (log += d));

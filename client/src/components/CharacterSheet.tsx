@@ -17,6 +17,7 @@ import { d20Expr, roll as localRoll } from '@shared/dice';
 import type { Character, CharacterData, SrdItem } from '@shared/types';
 import { useCharacter, useCharacterPatch, useHpChange } from '../lib/queries';
 import { uid } from '../lib/format';
+import { useHomebrewFeats, useHomebrewRules } from '../lib/homebrew';
 import { useRoll } from './dice';
 import { Badge, Button, Field, HpBar, Input, Modal, PageLoader, Segmented, Select, Textarea, Token, cx } from './ui';
 
@@ -32,6 +33,7 @@ export function CharacterSheet({ characterId, header }: { characterId: string; h
 }
 
 function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: ReactNode }) {
+  useHomebrewRules();
   const d = ch.data;
   const edit = ch.canEdit;
   const roll = useRoll();
@@ -662,6 +664,7 @@ function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit
 
 function FeaturesTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit: boolean }) {
   const [form, setForm] = useState({ name: '', source: '', text: '', uses: '' });
+  const feats = useHomebrewFeats();
   return (
     <div className="space-y-2">
       {d.features.length === 0 && <p className="text-sm text-faint">No features yet.</p>}
@@ -684,6 +687,17 @@ function FeaturesTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit:
           </div>
         </ListRow>
       ))}
+      {edit && feats.length > 0 && (
+        <Select value="" aria-label="Add a homebrew feat" className="mt-2" onChange={(e) => {
+          const f = feats.find((x) => x.id === e.target.value);
+          if (!f) return;
+          const text = [f.prerequisite && `Prerequisite: ${f.prerequisite}`, f.description].filter(Boolean).join('\n');
+          patch({ features: [...d.features, { id: uid(), name: f.name, source: `${f.category || 'Feat'} (homebrew)`, text, used: 0 }] });
+        }}>
+          <option value="">Add a homebrew feat…</option>
+          {feats.map((f) => <option key={f.id} value={f.id}>{f.name}{f.category ? ` (${f.category})` : ''}, by {f.homebrew?.ownerName}</option>)}
+        </Select>
+      )}
       {edit && (
         <div className="grid gap-2 pt-2 sm:grid-cols-[2fr_1fr_80px]">
           <Input placeholder="Feature name (e.g. Second Wind)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

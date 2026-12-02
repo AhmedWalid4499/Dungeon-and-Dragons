@@ -1,9 +1,11 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Clock, Dices, Hourglass, Plus, Search, Sparkles, Target, WandSparkles, X } from 'lucide-react';
-import type { SrdSpell } from '@shared/types';
+import { Check, ChevronDown, Clock, Dices, FlaskConical, Hourglass, Plus, Search, Sparkles, Target, WandSparkles, X } from 'lucide-react';
+import type { HomebrewTag, SrdSpell } from '@shared/types';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Empty, Input, PageHeader, Select, Spinner, cx } from './ui';
+import { toSpell, useMerged } from '../lib/homebrew';
 
 export const SPELL_CLASSES = ['Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard'];
 export const SPELL_SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'];
@@ -19,14 +21,18 @@ const SCHOOL_COLORS: Record<string, string> = {
   Transmutation: '#fb923c',
 };
 
-/** The SRD spell list ships with the app but loads only when first needed. */
+const bySpellOrder = (a: SrdSpell, b: SrdSpell) => a.level - b.level || a.name.localeCompare(b.name);
+
+/** The SRD spell list (loaded only when first needed) plus any homebrew spells you can see. */
 export function useSpells() {
-  return useQuery({
+  const q = useQuery({
     queryKey: ['srd-spells'],
     queryFn: () => import('../data/srd-spells.json').then((m) => m.default as unknown as SrdSpell[]),
     staleTime: Infinity,
     gcTime: Infinity,
   });
+  const data = useMerged(q.data, 'spell', toSpell, bySpellOrder);
+  return { data, isLoading: q.isLoading, error: q.error };
 }
 
 export function useSpellIndex() {
@@ -72,11 +78,31 @@ export function SchoolDot({ school }: { school: string }) {
   return <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: SCHOOL_COLORS[school] ?? '#888' }} />;
 }
 
+/** Small purple "Homebrew" tag, with the author's name on hover. */
+export function HomebrewBadge({ tag }: { tag: HomebrewTag }) {
+  return (
+    <span title={`Homebrew by ${tag.ownerName}${tag.shared ? '' : ' (only you can see it)'}`} className="inline-flex shrink-0 items-center gap-0.5 rounded bg-arcane/15 px-1 text-[10px] font-bold text-arcane">
+      <FlaskConical className="h-2.5 w-2.5" />Homebrew
+    </span>
+  );
+}
+
+/** "Homebrew by …" line shown at the top of a homebrew entry's details. */
+export function HomebrewByline({ tag }: { tag?: HomebrewTag }) {
+  if (!tag) return null;
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-arcane">
+      <FlaskConical className="h-3.5 w-3.5" />Homebrew by {tag.ownerName}{!tag.shared && <span className="text-faint">· only you can see it</span>}
+    </div>
+  );
+}
+
 export function SpellTags({ s }: { s: SrdSpell }) {
   return (
     <>
       {s.concentration && <span title="Concentration" className="rounded bg-warn/15 px-1 text-[10px] font-bold text-warn">C</span>}
       {s.ritual && <span title="Ritual" className="rounded bg-info/15 px-1 text-[10px] font-bold text-info">R</span>}
+      {s.homebrew && <HomebrewBadge tag={s.homebrew} />}
     </>
   );
 }
@@ -86,11 +112,12 @@ export function SpellDetails({ s, onRoll, charLevel = 1 }: { s: SrdSpell; onRoll
   const dmg = spellDamage(s, charLevel);
   return (
     <div className="space-y-3 text-sm">
+      <HomebrewByline tag={s.homebrew} />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         <SchoolDot school={s.school} />
         <span>{spellLevelLabel(s.level)} {s.school.toLowerCase()}</span>
         <span className="text-faint">·</span>
-        <span>{s.classes.join(', ')}</span>
+        {s.classes.length > 0 && <span>{s.classes.join(', ')}</span>}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Meta icon={<Clock className="h-3.5 w-3.5" />} label="Casting time" value={s.castingTime + (s.ritual ? ' (ritual)' : '')} />
@@ -137,6 +164,7 @@ export interface SpellFilters {
   school: string;
   conc: boolean;
   ritual: boolean;
+  hb?: boolean;
 }
 
 /** Searchable, filterable list of every SRD spell. */
@@ -164,9 +192,10 @@ export function SpellBrowser({
           (!f.school || s.school === f.school) &&
           (!f.conc || s.concentration) &&
           (!f.ritual || s.ritual) &&
+          (!f.hb || !!s.homebrew) &&
           (!q || s.name.toLowerCase().includes(q) || (q.length > 3 && s.description.toLowerCase().includes(q))),
       ),
-    [data, f.level, f.cls, f.school, f.conc, f.ritual, q, maxLevel],
+    [data, f.level, f.cls, f.school, f.conc, f.ritual, f.hb, q, maxLevel],
   );
   const levels = Array.from({ length: (maxLevel ?? 9) + 1 }, (_, i) => i);
 
@@ -200,6 +229,8 @@ export function SpellBrowser({
           <span className="mx-1 h-5 w-px shrink-0 bg-line" />
           <Chip active={f.conc} onClick={() => setF({ ...f, conc: !f.conc })}>Concentration</Chip>
           <Chip active={f.ritual} onClick={() => setF({ ...f, ritual: !f.ritual })}>Ritual</Chip>
+          <Chip active={!!f.hb} onClick={() => setF({ ...f, hb: !f.hb })}>Homebrew</Chip>
+          <Link to="/homebrew?new=spell" className="ml-auto shrink-0 text-xs font-semibold text-arcane hover:underline">+ Make your own spell</Link>
         </div>
       </div>
 
@@ -208,7 +239,7 @@ export function SpellBrowser({
       {isLoading ? (
         <div className="grid place-items-center py-16"><Spinner /></div>
       ) : list.length === 0 ? (
-        <Empty icon={<WandSparkles className="h-6 w-6" />} title="No spells match" body="Try fewer filters or a different search." />
+        <Empty icon={<WandSparkles className="h-6 w-6" />} title="No spells match" body={f.hb ? <>No homebrew spells yet. <Link to="/homebrew?new=spell" className="text-arcane underline">Make one</Link>.</> : 'Try fewer filters or a different search.'} />
       ) : (
         <div className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line">
           {list.map((s) => {
@@ -289,7 +320,8 @@ export function SpellBook() {
       <PageHeader
         icon={<WandSparkles className="h-6 w-6" />}
         title="Spell list"
-        subtitle="Every spell in the SRD 5.2. Tap a spell to read it. Add spells to your character from the Spells tab on your sheet."
+        subtitle="Every spell in the SRD 5.2, plus homebrew from you and your table. Tap a spell to read it. Add spells to your character from the Spells tab on your sheet."
+        actions={<Link to="/homebrew?new=spell"><Button variant="subtle"><FlaskConical className="h-4 w-4" />Make your own</Button></Link>}
       />
       <SpellBrowser />
     </div>

@@ -5,17 +5,23 @@ import { ChevronDown, Dices, Plus, Search, Skull, X } from 'lucide-react';
 import { average, roll as localRoll } from '@shared/dice';
 import type { Combatant, SrdMonster, SrdMonsterAction } from '@shared/types';
 import { Button, Empty, Input, Select, Spinner, cx } from './ui';
-import { Chip } from './spells';
+import { Chip, HomebrewBadge, HomebrewByline } from './spells';
+import { Link } from 'react-router-dom';
 import { uid } from '../lib/format';
+import { toMonster, useMerged } from '../lib/homebrew';
 
-/** The SRD monster list ships with the app but loads only when first needed. */
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+/** The SRD monster list (loaded only when first needed) plus any homebrew monsters you can see. */
 export function useMonsters() {
-  return useQuery({
+  const q = useQuery({
     queryKey: ['srd-monsters'],
     queryFn: () => import('../data/srd-monsters.json').then((m) => m.default as unknown as SrdMonster[]),
     staleTime: Infinity,
     gcTime: Infinity,
   });
+  const data = useMerged(q.data, 'monster', toMonster, byName);
+  return { data, isLoading: q.isLoading, error: q.error };
 }
 
 export function useMonsterIndex() {
@@ -129,6 +135,7 @@ export function MonsterStatBlock({ m, onRoll, name }: { m: SrdMonster; onRoll?: 
   const init = abilityMod(m.abilities.dex);
   return (
     <div className="space-y-3 text-sm">
+      <HomebrewByline tag={m.homebrew} />
       <div>
         <div className="heading text-xl font-bold text-gold-soft">{m.name}</div>
         <div className="text-xs italic text-muted">{m.size} {m.type}{m.subtype ? ` (${m.subtype})` : ''}{m.alignment ? `, ${m.alignment}` : ''}</div>
@@ -224,7 +231,7 @@ function Section({ title, list, onRoll, who }: { title: string; list?: SrdMonste
 
 export function MonsterBrowser({ onAdd, onRoll, addLabel = 'Add', counts }: { onAdd?: (m: SrdMonster) => void; onRoll?: RollFn; addLabel?: string; counts?: Map<string, number> }) {
   const { data, isLoading } = useMonsters();
-  const [f, setF] = useState({ q: '', type: '', min: '0', max: '30', size: '' });
+  const [f, setF] = useState({ q: '', type: '', min: '0', max: '30', size: '', hb: false });
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(60);
   const q = useDeferredValue(f.q.trim().toLowerCase());
@@ -236,9 +243,10 @@ export function MonsterBrowser({ onAdd, onRoll, addLabel = 'Add', counts }: { on
         m.crNum >= lo && m.crNum <= hi &&
         (!f.type || m.type === f.type || (f.type === 'swarm' && m.type.startsWith('swarm'))) &&
         (!f.size || m.size.toLowerCase().includes(f.size)) &&
+        (!f.hb || !!m.homebrew) &&
         (!q || m.name.toLowerCase().includes(q) || m.type.includes(q)),
     );
-  }, [data, f.type, f.min, f.max, f.size, q]);
+  }, [data, f.type, f.min, f.max, f.size, f.hb, q]);
 
   return (
     <div>
@@ -269,6 +277,9 @@ export function MonsterBrowser({ onAdd, onRoll, addLabel = 'Add', counts }: { on
             <Chip key={a} active={f.min === a && f.max === b} onClick={() => setF({ ...f, min: a, max: b })}>CR {a}–{b}</Chip>
           ))}
           <Chip active={f.min === '0' && f.max === '30'} onClick={() => setF({ ...f, min: '0', max: '30' })}>Any CR</Chip>
+          <span className="mx-1 h-5 w-px shrink-0 bg-line" />
+          <Chip active={f.hb} onClick={() => setF({ ...f, hb: !f.hb })}>Homebrew</Chip>
+          <Link to="/homebrew?new=monster" className="ml-auto shrink-0 self-center text-xs font-semibold text-arcane hover:underline">+ Make your own</Link>
         </div>
       </div>
 
@@ -289,7 +300,7 @@ export function MonsterBrowser({ onAdd, onRoll, addLabel = 'Add', counts }: { on
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02]">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad/15 text-lg">{monsterIcon(m)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{m.name}</span>
+                      <span className="flex items-center gap-1.5"><span className="truncate font-medium">{m.name}</span>{m.homebrew && <HomebrewBadge tag={m.homebrew} />}</span>
                       <span className="block truncate text-xs text-muted">CR {m.cr} · {m.size} {m.type} · AC {m.ac} · HP {m.hp}</span>
                     </span>
                     <span className="hidden shrink-0 text-xs tabular-nums text-faint sm:block">{m.xp.toLocaleString()} XP</span>

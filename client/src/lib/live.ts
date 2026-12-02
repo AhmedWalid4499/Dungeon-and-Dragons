@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getSocket, useSocketEvent } from './socket';
 import { keys } from './queries';
+import { clipUrl, getVoiceSettings, playClip } from './voice';
 import type { BattleMap, CombatState, FeedItem, MapToken } from '@shared/types';
 
 /** Subscribe to a campaign's live events and keep React Query caches fresh. */
@@ -51,6 +52,7 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
   useSocketEvent('feed:new', useCallback((item: FeedItem) => {
     if (item.campaignId !== campaignId) return;
     qc.setQueryData<FeedItem[]>(keys.feed(campaignId), (old) => (old ? (old.some((x) => x.id === item.id) ? old : [...old.slice(-150), item]) : old));
+    if (item.type === 'voice' && item.data.voice && getVoiceSettings().autoplay) playClip(clipUrl(item.campaignId, item.data.voice.clipId));
     if (item.visibility === 'whisper' && item.userId !== myUserId) {
       toast(`🤫 ${item.data.characterName || item.userName} whispers:`, { description: item.data.text?.slice(0, 140), duration: 7000 });
     }
