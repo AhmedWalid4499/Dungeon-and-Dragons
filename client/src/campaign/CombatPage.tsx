@@ -11,7 +11,7 @@ import type { CombatState, Combatant, SrdMonster } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { keys, useCombat } from '../lib/queries';
 import { uid } from '../lib/format';
-import { Badge, Button, Drawer, Empty, HpBar, Input, Modal, NumberStepper, PageHeader, Select, Toggle, Token, confirmDialog, cx } from '../components/ui';
+import { Badge, Button, Drawer, Empty, HpBar, Input, Modal, NumberStepper, PageHeader, Select, Token, confirmDialog, cx } from '../components/ui';
 import { useRoll } from '../components/dice';
 import { MonsterBrowser, MonsterStatBlock, monsterCombatants, useMonsterIndex, useMonsters } from '../components/monsters';
 import { useCampaignCtx } from './context';
@@ -290,12 +290,10 @@ function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurren
 function StatDrawer({ c, onClose }: { c?: Combatant; onClose: () => void }) {
   const index = useMonsterIndex();
   const roll = useRoll();
-  const [secret, setSecret] = useState(true);
   const m = c?.monsterId ? index.get(c.monsterId) : undefined;
   return (
-    <Drawer open={!!c} onClose={onClose} title={c?.name ?? ''}
-      footer={<Toggle size="sm" checked={secret} onChange={setSecret} label={<span className="text-xs text-muted">Roll in secret (only you see it)</span>} />}>
-      {m ? <MonsterStatBlock m={m} name={c!.name} onRoll={(expr, label) => roll(expr, { label, private: secret })} /> : <p className="text-muted">Loading stat block…</p>}
+    <Drawer open={!!c} onClose={onClose} title={c?.name ?? ''}>
+      {m ? <MonsterStatBlock m={m} name={c!.name} onRoll={(expr, label) => roll(expr, { label })} /> : <p className="text-muted">Loading stat block…</p>}
     </Drawer>
   );
 }

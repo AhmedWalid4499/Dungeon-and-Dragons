@@ -98,6 +98,17 @@ describe('table chat', () => {
     const total = r.data.roll?.total ?? r.data.data?.roll?.total;
     assert.ok(total >= 5 && total <= 15, `total ${total}`);
   });
+  test('every dice roll is visible to the whole table, even when asked to hide it', async () => {
+    for (const [who, roller] of [['DM', DM], ['player', PLAYER]] as const) {
+      const r = await roller.post(`/campaigns/${campaignId}/roll`, { expr: '1d20', label: `open ${who} roll`, private: true });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      assert.equal(r.data.visibility, 'all');
+      for (const viewer of [DM, PLAYER]) {
+        const feed = (await viewer.get(`/campaigns/${campaignId}/feed`)).data;
+        assert.ok(feed.some((f: any) => f.id === r.data.id), `${who} roll should be visible to everyone`);
+      }
+    }
+  });
 });
 
 describe('handouts', () => {

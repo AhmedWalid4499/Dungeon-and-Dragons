@@ -62,7 +62,7 @@ export default function TablePanel() {
           </select>
         </label>
         <ChatInput campaignId={campaign.id} characterName={isDm ? undefined : mine?.character?.name} to={to || null}
-          placeholder={target ? `Whisper to ${target.label.split(' (')[0]}… (/r rolls in secret)` : undefined} />
+          placeholder={target ? `Whisper to ${target.label.split(' (')[0]}… (/r rolls go to the whole table)` : undefined} />
       </div>
     </div>
   );

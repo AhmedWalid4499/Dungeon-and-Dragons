@@ -396,7 +396,7 @@ api.post(
       m.user_id,
       'roll',
       { roll: result!, label: str(req.body?.label, 80), characterName: str(req.body?.characterName, 60) },
-      req.body?.private ? 'dm' : 'all',
+      'all', // every dice roll is visible to the whole table
     );
   }),
 );

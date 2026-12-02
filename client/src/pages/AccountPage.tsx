@@ -7,6 +7,7 @@ import { keys, useMe } from '../lib/queries';
 import { timeAgo } from '../lib/format';
 import { Avatar, Badge, Button, Field, Input, Modal, PageHeader, SectionTitle, Spinner, confirmDialog } from '../components/ui';
 import type { User } from '@shared/types';
+import { useAuthConfig } from '../components/StorageBanner';
 import { AppSettingsCard } from '../components/AppSettings';
 
 export default function AccountPage() {
@@ -157,7 +158,7 @@ function AdminCard({ me }: { me: User }) {
   const [link, setLink] = useState<{ user: AdminUser; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const users = useQuery({ queryKey: ['admin-users'], queryFn: () => api.get<AdminUser[]>('/admin/users') });
-  const config = useQuery({ queryKey: ['auth-config'], queryFn: () => api.get<{ emailEnabled: boolean }>('/auth/config') });
+  const config = useAuthConfig();
   const makeLink = useMutation({
     mutationFn: (u: AdminUser) => api.post<{ url: string }>(`/admin/users/${u.id}/reset-link`).then((r) => ({ user: u, url: r.url })),
     onSuccess: (r) => {

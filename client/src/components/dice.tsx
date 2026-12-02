@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
-import { Dices, EyeOff, Send, Volume2, VolumeX } from 'lucide-react';
+import { Dices, Send, Volume2, VolumeX } from 'lucide-react';
 import { roll as localRoll, type RollMode, type RollResult } from '@shared/dice';
 import type { FeedItem } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { keys } from '../lib/queries';
 import { getDiceSettings, playRoll, useDiceSettings } from '../lib/sound';
-import { Button, Segmented, Toggle, cx } from './ui';
+import { Button, Segmented, cx } from './ui';
 
 interface RollCtx {
   campaignId?: string | null;
@@ -24,20 +24,19 @@ export function RollProvider({ children, ...value }: RollCtx & { children: React
 export interface RollOptions {
   label?: string;
   mode?: RollMode;
-  private?: boolean;
 }
 
 /** Returns a function that rolls dice: through the campaign (shared, server-side) when there is one, locally otherwise. */
 export function useRoll() {
-  const { campaignId, characterName, role } = useContext(Ctx);
+  const { campaignId, characterName } = useContext(Ctx);
   const qc = useQueryClient();
   return useCallback(
     async (expr: string, opts: RollOptions = {}) => {
       if (campaignId) {
         try {
-          const item = await api.post<FeedItem>(`/campaigns/${campaignId}/roll`, { expr, label: opts.label, mode: opts.mode, private: opts.private, characterName });
+          const item = await api.post<FeedItem>(`/campaigns/${campaignId}/roll`, { expr, label: opts.label, mode: opts.mode, characterName });
           qc.setQueryData<FeedItem[]>(keys.feed(campaignId), (old) => (old && !old.some((x) => x.id === item.id) ? [...old, item] : old));
-          showRollToast(item.data.roll!, opts.label, item.visibility === 'all' ? 'Shared with the table' : role === 'dm' ? 'Secret roll: only you see it' : 'Sent privately to the DM');
+          showRollToast(item.data.roll!, opts.label, 'Shared with the table');
           return item.data.roll!;
         } catch (e) {
           toast.error(errMsg(e));
@@ -52,7 +51,7 @@ export function useRoll() {
       showRollToast(r, opts.label, 'Local roll');
       return r;
     },
-    [campaignId, characterName, role, qc],
+    [campaignId, characterName, qc],
   );
 }
 
@@ -176,13 +175,11 @@ function DieIcon({ sides }: { sides: number }) {
 
 export function DiceTray({ compact }: { compact?: boolean }) {
   const roll = useRoll();
-  const { campaignId, role } = useContext(Ctx);
   const [mode, setMode] = useState<RollMode>('normal');
   const [expr, setExpr] = useState('');
-  const [priv, setPriv] = useState(false);
   const [count, setCount] = useState(1);
   const prefs = useDiceSettings();
-  const go = (e: string, label?: string) => roll(e, { mode, private: priv, label });
+  const go = (e: string, label?: string) => roll(e, { mode, label });
 
   return (
     <div className="space-y-3">
@@ -221,9 +218,6 @@ export function DiceTray({ compact }: { compact?: boolean }) {
         <input value={expr} onChange={(e) => setExpr(e.target.value)} placeholder="e.g. 2d6+3 or 4d6kh3" className="field h-9 flex-1 font-mono text-sm" aria-label="Dice expression" />
         <Button type="submit" size="sm" variant="primary" className="h-9"><Dices className="h-4 w-4" />Roll</Button>
       </form>
-      {campaignId && !compact && (
-        <Toggle size="sm" checked={priv} onChange={setPriv} label={<span className="flex items-center gap-1.5 text-xs text-muted"><EyeOff className="h-3.5 w-3.5" />{role === 'dm' ? 'Hidden roll (only you see it)' : 'Private roll to DM'}</span>} />
-      )}
     </div>
   );
 }
@@ -240,7 +234,7 @@ export function ChatInput({ campaignId, characterName, to, placeholder }: { camp
     const m = t.match(/^\/(?:r|roll)\s+(\S+)\s*(.*)$/i);
     try {
       const item = m
-        ? await api.post<FeedItem>(`/campaigns/${campaignId}/roll`, { expr: m[1], label: m[2], characterName, private: !!to })
+        ? await api.post<FeedItem>(`/campaigns/${campaignId}/roll`, { expr: m[1], label: m[2], characterName })
         : await api.post<FeedItem>(`/campaigns/${campaignId}/chat`, { text: t, characterName, to: to || undefined });
       qc.setQueryData<FeedItem[]>(keys.feed(campaignId), (old) => (old && !old.some((x) => x.id === item.id) ? [...old, item] : old));
     } catch (err) {
