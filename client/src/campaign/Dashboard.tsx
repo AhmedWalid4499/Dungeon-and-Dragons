@@ -129,14 +129,14 @@ export default function Dashboard() {
         </div>
         <div className="space-y-4">
           <div className={cx('card p-5', next?.soon && 'border-gold/40 bg-gold/[0.05]')}>
-            <SectionTitle icon={<CalendarClock className="h-4 w-4" />}>Next session</SectionTitle>
+            <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="text-xs text-gold hover:underline">Schedule →</Link>}>Next session</SectionTitle>
             {next ? (
               <>
                 <div className={cx('text-2xl font-bold', next.past ? 'text-warn' : next.soon ? 'text-gold' : '')}>{next.label}</div>
-                <div className="mt-1 text-sm text-muted">{next.past ? 'Update it in Settings.' : formatDateTime(d.nextSession)}</div>
+                <div className="mt-1 text-sm text-muted">{next.past ? <Link to={`${base}/schedule`} className="text-gold hover:underline">Plan the next one →</Link> : formatDateTime(d.nextSession)}</div>
               </>
             ) : (
-              <Link to={`${base}/settings`} className="text-sm text-gold hover:underline">Set a date →</Link>
+              <Link to={`${base}/schedule`} className="text-sm text-gold hover:underline">Propose some dates →</Link>
             )}
             {d.usualTime && <div className="mt-2 text-xs text-faint">Usually {d.usualTime}</div>}
           </div>
@@ -158,7 +158,7 @@ export default function Dashboard() {
             <div className="space-y-2">
               {s.players.map((m) => (
                 <Link key={m.userId} to={m.character ? `${base}/character/${m.character.id}` : `${base}/party`} className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.03]">
-                  {m.character ? <Token color={m.character.color} icon={m.character.icon} size={38} /> : <div className="grid h-[38px] w-[38px] place-items-center rounded-full border border-dashed border-line-strong text-faint">?</div>}
+                  {m.character ? <Token color={m.character.color} icon={m.character.icon} portrait={m.character.portrait} size={38} /> : <div className="grid h-[38px] w-[38px] place-items-center rounded-full border border-dashed border-line-strong text-faint">?</div>}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-semibold">{m.character?.name ?? 'No character yet'}</span>

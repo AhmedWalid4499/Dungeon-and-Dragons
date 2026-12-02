@@ -1,25 +1,32 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  ArrowLeft, BookOpen, Coins, Copy, Crown, Dices, LayoutDashboard, Map, Menu, PanelRightClose, PanelRightOpen, ScrollText, Settings,
-  Shield, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles,
+  ArrowLeft, BookOpen, CalendarDays, FileText, Megaphone, Coins, Copy, Crown, Dices, LayoutDashboard, Map, Menu, PanelRightClose, PanelRightOpen, ScrollText, Settings,
+  Shield, Skull, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles, Grid3x3, WandSparkles,
 } from 'lucide-react';
 import { useCampaign, useCombat, useMe } from '../lib/queries';
 import { useCampaignLive } from '../lib/live';
 import { useConnected } from '../lib/socket';
 import { RollProvider } from '../components/dice';
-import { Avatar, Button, PageLoader, cx } from '../components/ui';
+import { Avatar, Button, PageLoader, Token, cx } from '../components/ui';
 import { Logo } from '../components/Logo';
+import { SpellBook } from '../components/spells';
+const BattleMapPage = lazy(() => import('./BattleMapPage'));
+const EncountersPage = lazy(() => import('./EncountersPage'));
+const SchedulePage = lazy(() => import('./SchedulePage'));
+import HandoutsPage, { HandoutWatcher } from './HandoutsPage';
+const RumoursPage = lazy(() => import('./RumoursPage'));
+const AiPage = lazy(() => import('./AiPage'));
 import { CampaignCtx, useCampaignCtx } from './context';
-import RecordsPage from './RecordsPage';
+const RecordsPage = lazy(() => import('./RecordsPage'));
 import Dashboard from './Dashboard';
 import PlayerOverview from './PlayerOverview';
-import PartyPage from './PartyPage';
+const PartyPage = lazy(() => import('./PartyPage'));
 import CombatPage, { CombatWatcher } from './CombatPage';
-import RulesPage from './RulesPage';
-import SettingsPage from './SettingsPage';
+const RulesPage = lazy(() => import('./RulesPage'));
+const SettingsPage = lazy(() => import('./SettingsPage'));
 import TablePanel from './TablePanel';
 import ChooseCharacter from './ChooseCharacter';
 import { CharacterSheet } from '../components/CharacterSheet';
@@ -51,6 +58,8 @@ export default function CampaignShell() {
       <RollProvider campaignId={id} characterName={isDm ? 'DM' : mine?.character?.name} role={campaign.role}>
         <Layout />
         <CombatWatcher />
+        {!isDm && <MapWatcher />}
+        {!isDm && <HandoutWatcher />}
         {!isDm && !mine?.character && <ChooseCharacter />}
       </RollProvider>
     </CampaignCtx.Provider>
@@ -62,29 +71,41 @@ function useNav() {
   return isDm
     ? [
         { to: '', label: 'Dashboard', icon: LayoutDashboard, end: true },
-        { to: 'combat', label: 'Combat', icon: Swords },
-        { to: 'sessions', label: 'Session log', icon: ScrollText },
+        { section: 'Play', to: 'combat', label: 'Combat', icon: Swords },
+        { to: 'map', label: 'Battle maps', icon: Grid3x3 },
+        { to: 'monsters', label: 'Monsters', icon: Skull },
+        { to: 'schedule', label: 'Schedule', icon: CalendarDays },
+        { section: 'Story', to: 'sessions', label: 'Session log', icon: ScrollText },
+        { to: 'handouts', label: 'Handouts', icon: FileText },
+        { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
         { to: 'quests', label: 'Quests', icon: BookOpen },
         { to: 'npcs', label: 'NPCs', icon: UserRound },
         { to: 'locations', label: 'Locations', icon: Map },
         { to: 'loot', label: 'Loot & gold', icon: Coins },
         { to: 'threads', label: 'Plot threads', icon: Spline },
+        { to: 'ai', label: 'AI helpers', icon: Sparkles },
+        { section: 'Reference', to: 'spells', label: 'Spells', icon: WandSparkles },
         { to: 'rules', label: 'Quick rules', icon: Scale },
-        { to: 'settings', label: 'Settings', icon: Settings },
+        { section: '', to: 'settings', label: 'Settings', icon: Settings },
       ]
     : [
         { to: '', label: 'Overview', icon: LayoutDashboard, end: true },
         { to: 'me', label: 'My character', icon: Shield },
-        { to: 'combat', label: 'Combat', icon: Swords },
-        { to: 'sessions', label: 'Journal', icon: ScrollText },
+        { section: 'Play', to: 'combat', label: 'Combat', icon: Swords },
+        { to: 'map', label: 'Battle map', icon: Grid3x3 },
+        { to: 'schedule', label: 'Schedule', icon: CalendarDays },
+        { section: 'Story', to: 'sessions', label: 'Journal', icon: ScrollText },
+        { to: 'handouts', label: 'Handouts', icon: FileText },
+        { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
         { to: 'quests', label: 'Quests', icon: BookOpen },
         { to: 'npcs', label: 'People', icon: UserRound },
         { to: 'locations', label: 'Places', icon: Map },
         { to: 'loot', label: 'Loot', icon: Coins },
+        { section: 'Reference', to: 'spells', label: 'Spells', icon: WandSparkles },
         { to: 'rules', label: 'Quick rules', icon: Scale },
-        { to: 'settings', label: 'Settings', icon: Settings },
+        { section: '', to: 'settings', label: 'Settings', icon: Settings },
       ];
 }
 
@@ -97,6 +118,7 @@ function Layout() {
   useEffect(() => { setMobileNav(false); }, [location.pathname]);
   useEffect(() => { try { localStorage.setItem('qk.panel', panel ? 'open' : 'closed'); } catch { /* ignore */ } }, [panel]);
   const mine = campaign.members.find((m) => m.userId === me.id);
+  const fullBleed = /\/map\/?$/.test(location.pathname);
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -122,15 +144,16 @@ function Layout() {
           <Button variant="ghost" size="icon-sm" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></Button>
           <span className="heading truncate font-bold">{campaign.name}</span>
         </header>
-        <div className="relative flex-1 overflow-y-auto">
-          <div className="absolute right-4 top-4 z-10 hidden xl:block">
+        <div className={cx('relative flex-1', fullBleed ? 'overflow-hidden' : 'overflow-y-auto')}>
+          <div className={cx('absolute right-4 top-4 z-10 hidden', !fullBleed && 'xl:block')}>
             <Button variant="ghost" size="icon-sm" onClick={() => setPanel((p) => !p)} title={panel ? 'Hide the table' : 'Show dice & chat'}>
               {panel ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
             </Button>
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-              className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+              className={fullBleed ? 'h-full' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8'}>
+              <Suspense fallback={<PageLoader />}>
               <Routes location={location}>
                 <Route index element={isDm ? <Dashboard /> : <PlayerOverview />} />
                 <Route path="sessions" element={<RecordsPage kind="session" />} />
@@ -142,11 +165,19 @@ function Layout() {
                 <Route path="party" element={<PartyPage />} />
                 <Route path="combat" element={<CombatPage />} />
                 <Route path="rules" element={<RulesPage />} />
+                <Route path="spells" element={<SpellBook />} />
+                {isDm && <Route path="monsters" element={<EncountersPage />} />}
+                {isDm && <Route path="ai" element={<AiPage />} />}
+                <Route path="schedule" element={<SchedulePage />} />
+                <Route path="handouts" element={<HandoutsPage />} />
+                <Route path="rumours" element={<RumoursPage />} />
+                <Route path="map" element={<BattleMapPage panelOpen={panel} onTogglePanel={() => setPanel((p) => !p)} onOpenTable={() => setMobileTable(true)} />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="me" element={mine?.character ? <CharacterSheet characterId={mine.character.id} /> : <p className="text-muted">Choose a character first.</p>} />
                 <Route path="character/:cid" element={<MemberSheet />} />
                 <Route path="*" element={<p className="text-muted">Page not found.</p>} />
               </Routes>
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </div>
@@ -174,7 +205,7 @@ function Layout() {
           </motion.div>
         )}
       </AnimatePresence>
-      {!mobileTable && (
+      {!mobileTable && !fullBleed && (
         <button onClick={() => setMobileTable(true)} aria-label="Dice and chat"
           className="fixed bottom-5 right-5 z-30 grid h-14 w-14 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-gold-soft to-gold text-[#1b1305] shadow-[0_10px_30px_-8px_rgba(233,180,76,0.7)] transition hover:scale-105 xl:hidden">
           <Dices className="h-6 w-6" />
@@ -214,14 +245,19 @@ function Sidebar() {
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
-        {nav.map((n) => (
-          <NavLink key={n.to} to={n.to ? `/c/${campaign.id}/${n.to}` : `/c/${campaign.id}`} end={n.end}
+        {nav.map((n: { to: string; label: string; icon: typeof Swords; end?: boolean; section?: string }) => (
+          <div key={n.to} className="contents">
+          {n.section !== undefined && <div className={cx('px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-faint', !n.section && 'pt-2')}>{n.section || <span className="block h-px bg-line" />}</div>}
+          <NavLink to={n.to ? `/c/${campaign.id}/${n.to}` : `/c/${campaign.id}`} end={n.end}
             className={({ isActive }) => cx('relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition', isActive ? 'text-ink' : 'text-muted hover:bg-white/[0.03] hover:text-ink')}>
             {({ isActive }) => (
               <>
                 {isActive && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl border border-line-strong bg-white/[0.06]" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
                 <n.icon className={cx('relative h-4 w-4', isActive && 'text-gold')} />
                 <span className="relative">{n.label}</span>
+                {n.to === 'map' && campaign.activeMapId && !(combat?.active) && (
+                  <span className="relative ml-auto rounded-md bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gold">{isDm ? 'Shown' : 'Open'}</span>
+                )}
                 {n.to === 'combat' && combat?.active && (
                   <span className="relative ml-auto flex items-center gap-1.5 text-[10px] font-semibold uppercase text-bad">
                     <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bad opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-bad" /></span>
@@ -231,6 +267,7 @@ function Sidebar() {
               </>
             )}
           </NavLink>
+          </div>
         ))}
       </nav>
 
@@ -248,7 +285,7 @@ function Sidebar() {
         )}
         {!isDm && mine?.character && (
           <Link to={`/c/${campaign.id}/me`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2/60 p-2.5 transition hover:border-line-strong">
-            <div className="grid h-9 w-9 place-items-center rounded-full text-lg" style={{ background: mine.character.color }}>{mine.character.icon}</div>
+            <Token color={mine.character.color} icon={mine.character.icon} portrait={mine.character.portrait} size={36} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{mine.character.name}</div>
               <div className="text-xs text-muted">{mine.character.hp}/{mine.character.maxHp} HP · AC {mine.character.ac}</div>
@@ -271,6 +308,22 @@ function Sidebar() {
       </div>
     </div>
   );
+}
+
+/** Let players know when the DM puts a map on the table. */
+function MapWatcher() {
+  const { campaign } = useCampaignCtx();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const prev = useRef(campaign.activeMapId);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = campaign.activeMapId;
+    if (campaign.activeMapId && campaign.activeMapId !== was && !/\/map\/?$/.test(location.pathname)) {
+      toast('The DM put a battle map on the table', { action: { label: 'Open map', onClick: () => navigate(`/c/${campaign.id}/map`) }, duration: 8000 });
+    }
+  }, [campaign.activeMapId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function MemberSheet() {

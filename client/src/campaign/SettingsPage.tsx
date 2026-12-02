@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Copy, DoorOpen, RefreshCw, Save, Settings, Trash2, UserRoundCog } from 'lucide-react';
+import { Copy, DoorOpen, Download, RefreshCw, Save, Settings, Trash2, UserRoundCog } from 'lucide-react';
 import { api, errMsg } from '../lib/api';
 import { keys } from '../lib/queries';
 import { Button, Field, Input, PageHeader, SectionTitle, Textarea, confirmDialog } from '../components/ui';
@@ -97,6 +97,13 @@ function DmSettings() {
             <Button size="sm" onClick={() => navigator.clipboard?.writeText(link).then(() => toast.success('Link copied!'))}><Copy className="h-4 w-4" />Copy link</Button>
           </div>
           <Button size="sm" variant="ghost" className="mt-2 w-full justify-center" onClick={regenerate}><RefreshCw className="h-4 w-4" />Generate new code</Button>
+        </div>
+        <div className="card p-5">
+          <SectionTitle>Backup</SectionTitle>
+          <p className="mb-3 text-sm text-muted">Download everything (notes, NPCs, quests, encounters, rumours, maps, handouts and their images) as one file. Restore it any time from <b>New campaign → Restore from backup</b>.</p>
+          <a href={`/api/campaigns/${campaign.id}/backup`} download className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface-2 text-sm font-semibold transition hover:border-gold/40">
+            <Download className="h-4 w-4" />Download campaign backup
+          </a>
         </div>
         <div className="card border-bad/30 p-5">
           <SectionTitle>Danger zone</SectionTitle>

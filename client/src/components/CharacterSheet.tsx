@@ -1,17 +1,20 @@
+import { PortraitPicker } from './Portrait';
+import { ItemBrowser, ItemDetails, armorAc, itemIcon, itemSummary, useItemIndex } from './items';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   ArrowUpCircle, BedDouble, Coffee, Footprints, Heart, HeartCrack, Plus, Shield, Skull, Sparkles, Star, Swords, Trash2, Wand2, Zap,
-  Backpack, BookOpen, ScrollText, Eye, Crosshair,
+  Backpack, BookOpen, ScrollText, Eye, Crosshair, ChevronDown, Search, Printer,
 } from 'lucide-react';
+import { SPELL_CLASSES, SpellBrowser, SpellDetails, SpellLevelBadge, SpellTags, spellDamage, useSpellIndex } from './spells';
 import {
   ABILITIES, ABILITY_NAMES, CLASSES, CLASS_NAMES, CONDITIONS, SKILLS, SKILL_KEYS, SPECIES_NAMES, BACKGROUND_NAMES, ALIGNMENTS,
   fmtMod, mod, profBonus, spellSlotsFor, type Ability, type Skill,
 } from '@shared/rules';
 import { abilityMod, initiativeOf, passivePerception, saveBonus, skillBonus, spellAttack, spellSaveDc } from '@shared/character';
 import { d20Expr, roll as localRoll } from '@shared/dice';
-import type { Character, CharacterData } from '@shared/types';
+import type { Character, CharacterData, SrdItem } from '@shared/types';
 import { useCharacter, useCharacterPatch, useHpChange } from '../lib/queries';
 import { uid } from '../lib/format';
 import { useRoll } from './dice';
@@ -61,7 +64,7 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
       <div className="card overflow-hidden">
         <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${d.color}, transparent)` }} />
         <div className="flex flex-wrap items-center gap-5 p-5">
-          <Token color={d.color} icon={d.icon} size={72} />
+          <PortraitPicker color={d.color} icon={d.icon} name={d.name} portrait={d.portrait} size={72} editable={edit} onChange={(id) => patch({ portrait: id })} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="heading truncate text-2xl font-bold sm:text-3xl">{d.name}</h1>
@@ -72,6 +75,10 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
             </p>
             {ch.ownerName && <p className="mt-0.5 text-xs text-faint">Played by {ch.ownerName}{ch.campaignName ? ` · ${ch.campaignName}` : ''}</p>}
           </div>
+          <a href={`/print/character/${ch.id}`} target="_blank" rel="noreferrer" title="Printable sheet / save as PDF"
+            className="no-print inline-flex h-8 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition hover:border-line-strong hover:text-ink">
+            <Printer className="h-4 w-4" />PDF
+          </a>
           {edit && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant={d.inspiration ? 'primary' : 'secondary'} onClick={() => patch({ inspiration: !d.inspiration })} title="Heroic Inspiration"><Star className="h-4 w-4" />Inspiration</Button>
@@ -372,7 +379,7 @@ function ListRow({ children, onDelete }: { children: ReactNode; onDelete?: () =>
     <motion.div layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="group flex items-center gap-3 rounded-xl border border-line bg-surface-2/60 px-3 py-2.5">
       <div className="min-w-0 flex-1">{children}</div>
       {onDelete && (
-        <button onClick={onDelete} className="cursor-pointer text-faint opacity-0 transition hover:text-bad group-hover:opacity-100 focus:opacity-100" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
+        <button onClick={onDelete} className="cursor-pointer text-faint opacity-0 transition hover:text-bad group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
       )}
     </motion.div>
   );
@@ -415,21 +422,35 @@ function AttacksTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; 
 function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; edit: boolean; roll: (e: string, l: string) => void }) {
   const slots = spellSlotsFor(d.className, d.level);
   const [form, setForm] = useState({ name: '', level: 0 });
+  const [browse, setBrowse] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const index = useSpellIndex();
   const atk = spellAttack(d);
+  const dc = spellSaveDc(d);
   const byLevel = [...d.spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const known = new Set(d.spells.map((s) => s.srdId).filter(Boolean) as string[]);
+  const maxSlot = slots.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
   function toggleSlot(i: number, j: number) {
     const used = [...d.slotsUsed];
     while (used.length <= i) used.push(0);
     used[i] = used[i] > j ? j : j + 1;
     patch({ slotsUsed: used });
   }
+  function addCustom() {
+    if (!form.name.trim()) return;
+    patch({ spells: [...d.spells, { id: uid(), name: form.name.trim(), level: form.level }] });
+    setForm({ ...form, name: '' });
+  }
   return (
     <div className="space-y-5">
       {slots.length > 0 ? (
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold">Spell slots {CLASSES[d.className]?.caster === 'pact' && <span className="font-normal text-muted">(Pact Magic, short rest)</span>}</span>
-            {atk !== undefined && <Button size="sm" variant="subtle" onClick={() => roll(d20Expr(atk), 'Spell attack')}><Crosshair className="h-3.5 w-3.5" />Spell attack {fmtMod(atk)}</Button>}
+            <div className="flex flex-wrap items-center gap-2">
+              {dc !== undefined && <Badge tone="arcane">Save DC {dc}</Badge>}
+              {atk !== undefined && <Button size="sm" variant="subtle" onClick={() => roll(d20Expr(atk), 'Spell attack')}><Crosshair className="h-3.5 w-3.5" />Spell attack {fmtMod(atk)}</Button>}
+            </div>
           </div>
           <div className="flex flex-wrap gap-3">
             {slots.map((n, i) => n > 0 && (
@@ -438,7 +459,7 @@ function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; e
                 <div className="flex gap-1.5">
                   {Array.from({ length: n }).map((_, j) => {
                     const used = (d.slotsUsed[i] ?? 0) > j;
-                    return <button key={j} disabled={!edit} onClick={() => toggleSlot(i, j)} title={used ? 'Used' : 'Available'}
+                    return <button key={j} disabled={!edit} onClick={() => toggleSlot(i, j)} title={used ? 'Used' : 'Available'} aria-label={`Level ${i + 1} slot ${j + 1}: ${used ? 'used' : 'available'}`}
                       className={cx('h-5 w-5 cursor-pointer rounded-md border-2 transition', used ? 'border-line-strong bg-transparent' : 'border-arcane bg-arcane/60 shadow-[0_0_10px_-2px] shadow-arcane')} />;
                   })}
                 </div>
@@ -449,37 +470,89 @@ function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; e
       ) : (
         <p className="text-sm text-faint">{d.className} has no spell slots{d.subclass ? '' : ' (some subclasses add spellcasting)'}. You can still track spells below.</p>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Known spells <span className="font-normal text-muted">({d.spells.length})</span></span>
+        {edit && <Button size="sm" variant="primary" onClick={() => setBrowse(true)}><BookOpen className="h-3.5 w-3.5" />Browse spell list</Button>}
+      </div>
+
+      {byLevel.length === 0 && (
+        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-faint">
+          No spells yet.{edit && <> Tap <b className="text-muted">Browse spell list</b> to pick from all 339 SRD spells.</>}
+        </p>
+      )}
       <div className="space-y-2">
-        {byLevel.map((s) => (
-          <ListRow key={s.id} onDelete={edit ? () => patch({ spells: d.spells.filter((x) => x.id !== s.id) }) : undefined}>
-            <div className="flex items-center gap-3">
-              <Badge tone={s.level === 0 ? 'idle' : 'arcane'}>{s.level === 0 ? 'Cantrip' : `Lv ${s.level}`}</Badge>
-              <span className="flex-1 truncate font-medium">{s.name}</span>
-              {s.level > 0 && (
-                <button disabled={!edit} onClick={() => patch({ spells: d.spells.map((x) => (x.id === s.id ? { ...x, prepared: !x.prepared } : x)) })}
-                  className={cx('cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold', s.prepared ? 'bg-gold/15 text-gold' : 'text-faint hover:text-muted')}>
-                  {s.prepared ? 'Prepared' : 'Prepare'}
+        {byLevel.map((s) => {
+          const srd = s.srdId ? index.get(s.srdId) : undefined;
+          const isOpen = open === s.id;
+          const dmg = srd ? spellDamage(srd, d.level) : null;
+          return (
+            <ListRow key={s.id} onDelete={edit ? () => patch({ spells: d.spells.filter((x) => x.id !== s.id) }) : undefined}>
+              <div className="flex items-center gap-3">
+                <SpellLevelBadge level={s.level} />
+                <button className={cx('flex min-w-0 flex-1 items-center gap-1.5 text-left', srd && 'cursor-pointer')} onClick={() => srd && setOpen(isOpen ? null : s.id)} aria-expanded={srd ? isOpen : undefined}>
+                  <span className="truncate font-medium">{s.name}</span>
+                  {srd && <SpellTags s={srd} />}
+                  {srd && <ChevronDown className={cx('h-3.5 w-3.5 shrink-0 text-faint transition', isOpen && 'rotate-180')} />}
                 </button>
-              )}
-            </div>
-          </ListRow>
-        ))}
+                {dmg && (
+                  <button onClick={() => roll(dmg, `${s.name} damage`)} title={`Roll ${dmg}`} className="hidden cursor-pointer rounded-md bg-white/5 px-2 py-0.5 font-mono text-[11px] text-muted hover:text-gold sm:block">{dmg}</button>
+                )}
+                {s.level > 0 && (
+                  <button disabled={!edit} onClick={() => patch({ spells: d.spells.map((x) => (x.id === s.id ? { ...x, prepared: !x.prepared } : x)) })}
+                    className={cx('cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold', s.prepared ? 'bg-gold/15 text-gold' : 'text-faint hover:text-muted')}>
+                    {s.prepared ? 'Prepared' : 'Prepare'}
+                  </button>
+                )}
+              </div>
+              <AnimatePresence initial={false}>
+                {srd && isOpen && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                    <div className="pt-3"><SpellDetails s={srd} onRoll={roll} charLevel={d.level} /></div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </ListRow>
+          );
+        })}
       </div>
       {edit && (
-        <div className="flex gap-2">
-          <Input placeholder="Spell name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && form.name && (patch({ spells: [...d.spells, { id: uid(), name: form.name, level: form.level }] }), setForm({ ...form, name: '' }))} />
-          <Select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className="w-32">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => <option key={l} value={l}>{l === 0 ? 'Cantrip' : `Level ${l}`}</option>)}
-          </Select>
-          <Button variant="primary" onClick={() => { if (form.name) { patch({ spells: [...d.spells, { id: uid(), name: form.name, level: form.level }] }); setForm({ ...form, name: '' }); } }}><Plus className="h-4 w-4" /></Button>
+        <div>
+          <div className="mb-1.5 text-xs text-faint">Homebrew or a spell from another book? Add it by name:</div>
+          <div className="flex gap-2">
+            <Input placeholder="Spell name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && addCustom()} />
+            <Select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className="w-32">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => <option key={l} value={l}>{l === 0 ? 'Cantrip' : `Level ${l}`}</option>)}
+            </Select>
+            <Button variant="primary" onClick={addCustom} aria-label="Add spell"><Plus className="h-4 w-4" /></Button>
+          </div>
         </div>
       )}
+      <Modal open={browse} onClose={() => setBrowse(false)} title={`Add spells for ${d.name || 'your character'}`} width="max-w-3xl">
+        <p className="-mt-1 mb-4 text-sm text-muted">
+          Showing {SPELL_CLASSES.includes(d.className) ? <b className="text-ink">{d.className}</b> : 'all'} spells
+          {maxSlot > 0 ? <> up to level {maxSlot}</> : null}. Change the filters to see others.
+        </p>
+        <SpellBrowser
+          defaultClass={d.className}
+          maxLevel={maxSlot > 0 ? maxSlot : undefined}
+          picked={known}
+          charLevel={d.level}
+          onPick={(sp) => {
+            patch({ spells: [...d.spells, { id: uid(), name: sp.name, level: sp.level, srdId: sp.id, prepared: sp.level > 0 ? false : undefined }] });
+            toast.success(`${sp.name} added`);
+          }}
+        />
+      </Modal>
     </div>
   );
 }
 
 function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit: boolean }) {
   const [name, setName] = useState('');
+  const [browse, setBrowse] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const index = useItemIndex();
   const coins = ['pp', 'gp', 'ep', 'sp', 'cp'] as const;
   const coinColors: Record<string, string> = { pp: '#cbd5e1', gp: '#e9b44c', ep: '#a3a3a3', sp: '#94a3b8', cp: '#c2703d' };
   const add = () => {
@@ -487,6 +560,40 @@ function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit
     patch({ inventory: [...d.inventory, { id: uid(), name: name.trim(), qty: 1 }] });
     setName('');
   };
+  const counts = new Map<string, number>();
+  for (const it of d.inventory) if (it.srdId) counts.set(it.srdId, (counts.get(it.srdId) ?? 0) + it.qty);
+  const weight = d.inventory.reduce((w, it) => w + (it.srdId ? (index.get(it.srdId)?.weight ?? 0) * it.qty : 0), 0);
+
+  function pick(it: SrdItem) {
+    const existing = d.inventory.find((x) => x.srdId === it.id);
+    const qty = it.cat === 'Ammunition' && /arrow|bolt|needle|bullet/i.test(it.name) ? 20 : 1;
+    const next: Partial<CharacterData> = {
+      inventory: existing
+        ? d.inventory.map((x) => (x.id === existing.id ? { ...x, qty: x.qty + qty } : x))
+        : [...d.inventory, { id: uid(), name: it.name, qty, srdId: it.id }],
+    };
+    let msg = `${it.name} added to your pack`;
+    // Weapons also get an attack row, worked out from STR or DEX (Finesse uses the better one).
+    if (it.cat === 'Weapon' && it.dmg && !d.attacks.some((a) => a.name.toLowerCase() === it.name.toLowerCase())) {
+      const str = mod(d.abilities.str);
+      const dex = mod(d.abilities.dex);
+      const finesse = it.props?.some((p) => p.startsWith('Finesse'));
+      const m = it.ranged ? dex : finesse ? Math.max(str, dex) : str;
+      next.attacks = [...d.attacks, { id: uid(), name: it.name, bonus: fmtMod(m + profBonus(d.level)), damage: `${it.dmg}${m ? (m > 0 ? `+${m}` : m) : ''}`, damageType: it.dmgType ?? '' }];
+      msg += ' (and to your attacks)';
+    }
+    patch(next);
+    toast.success(msg);
+  }
+
+  function equipArmor(it: SrdItem) {
+    const dex = mod(d.abilities.dex);
+    const shield = d.inventory.some((x) => x.equipped && x.srdId === 'shield') ? 2 : 0;
+    const ac = (it.ac ?? 10) + (it.acDex === undefined ? 0 : Math.min(dex, it.acDex)) + shield;
+    patch({ ac });
+    toast.success(`AC set to ${ac}`);
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-5 gap-2">
@@ -499,26 +606,56 @@ function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit
         ))}
       </div>
       <div className="space-y-2">
-        {d.inventory.length === 0 && <p className="text-sm text-faint">Your pack is empty.</p>}
-        {d.inventory.map((it) => (
-          <ListRow key={it.id} onDelete={edit ? () => patch({ inventory: d.inventory.filter((x) => x.id !== it.id) }) : undefined}>
-            <div className="flex items-center gap-3">
-              <button disabled={!edit} onClick={() => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, equipped: !x.equipped } : x)) })}
-                className={cx('cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase', it.equipped ? 'bg-ok/15 text-ok' : 'bg-white/5 text-faint')}>
-                {it.equipped ? 'Equipped' : 'Packed'}
-              </button>
-              <span className="flex-1 truncate">{it.name}</span>
-              <span className="flex items-center text-xs text-muted">×<NumEdit value={it.qty} disabled={!edit} onCommit={(v) => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, qty: Math.max(0, v) } : x)) })} className="w-8 text-center font-semibold text-ink" /></span>
-            </div>
-          </ListRow>
-        ))}
+        {d.inventory.length === 0 && <p className="text-sm text-faint">Your pack is empty. Browse the equipment list to fill it.</p>}
+        {d.inventory.map((it) => {
+          const srd = it.srdId ? index.get(it.srdId) : undefined;
+          const isOpen = open === it.id;
+          return (
+            <ListRow key={it.id} onDelete={edit ? () => patch({ inventory: d.inventory.filter((x) => x.id !== it.id) }) : undefined}>
+              <div className="flex items-center gap-3">
+                <button disabled={!edit} onClick={() => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, equipped: !x.equipped } : x)) })}
+                  className={cx('cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase', it.equipped ? 'bg-ok/15 text-ok' : 'bg-white/5 text-faint')}>
+                  {it.equipped ? 'Equipped' : 'Packed'}
+                </button>
+                {srd ? (
+                  <button onClick={() => setOpen(isOpen ? null : it.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+                    <span className="shrink-0 text-faint">{itemIcon(srd)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{it.name}</span>
+                      <span className="block truncate text-[11px] text-faint">{itemSummary(srd)}</span>
+                    </span>
+                    <ChevronDown className={cx('h-3.5 w-3.5 shrink-0 text-faint transition', isOpen && 'rotate-180')} />
+                  </button>
+                ) : (
+                  <span className="flex-1 truncate">{it.name}</span>
+                )}
+                <span className="flex items-center text-xs text-muted">×<NumEdit value={it.qty} disabled={!edit} onCommit={(v) => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, qty: Math.max(0, v) } : x)) })} className="w-8 text-center font-semibold text-ink" /></span>
+              </div>
+              {srd && isOpen && (
+                <div className="mt-2 border-t border-line pt-2">
+                  <ItemDetails it={srd} />
+                  {edit && srd.cat === 'Armor' && srd.sub !== 'Shields' && (
+                    <Button size="sm" variant="subtle" className="mt-2" onClick={() => equipArmor(srd)}><Shield className="h-3.5 w-3.5" />Set my AC from this ({armorAc(srd)})</Button>
+                  )}
+                </div>
+              )}
+            </ListRow>
+          );
+        })}
+        {weight > 0 && <p className="text-right text-[11px] text-faint">Listed gear weighs about {Math.round(weight * 10) / 10} lb (carry limit {d.abilities.str * 15} lb)</p>}
       </div>
       {edit && (
-        <div className="flex gap-2">
-          <Input placeholder="Add an item (e.g. Rope, 50 ft)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <Button variant="primary" onClick={add}><Plus className="h-4 w-4" /></Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-1 gap-2">
+            <Input placeholder="Add an item (e.g. Lucky pebble)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="New item" />
+            <Button variant="secondary" onClick={add} aria-label="Add item"><Plus className="h-4 w-4" /></Button>
+          </div>
+          <Button variant="primary" onClick={() => setBrowse(true)}><Search className="h-4 w-4" />Browse equipment & magic items</Button>
         </div>
       )}
+      <Modal open={browse} onClose={() => setBrowse(false)} title="Equipment & magic items" width="max-w-2xl">
+        <ItemBrowser onPick={pick} counts={counts} />
+      </Modal>
     </div>
   );
 }

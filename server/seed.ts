@@ -1,4 +1,4 @@
-import { db, newId } from './db';
+import { newId, one, run } from './db';
 import type { RecordKind } from '../shared/types';
 
 // Original example content so a new DM can see how everything fits together.
@@ -80,21 +80,26 @@ function daysAgo(n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function seedSampleCampaign(campaignId: string) {
-  const ins = db.prepare('INSERT INTO records (id, campaign_id, kind, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
-  SAMPLE.forEach((r, i) => {
+export async function seedSampleCampaign(campaignId: string) {
+  for (const [i, r] of SAMPLE.entries()) {
     const ts = new Date(Date.now() - (SAMPLE.length - i) * 1000).toISOString();
-    ins.run(newId(), campaignId, r.kind, JSON.stringify(r.data), ts, ts);
-  });
+    await run('INSERT INTO records (id, campaign_id, kind, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      newId(), campaignId, r.kind, JSON.stringify(r.data), ts, ts);
+  }
+  // A ready-made battle map so the DM can try the map tools straight away.
+  await run('INSERT INTO maps (id, campaign_id, name, data) VALUES (?, ?, ?, ?)', newId(), campaignId, 'Gullrock sea caves', JSON.stringify({
+    background: { kind: 'generated', style: 'cavern', seed: 7 }, cols: 30, rows: 22, cellPx: 64, offsetX: 0, offsetY: 0,
+    showGrid: true, gridOpacity: 0.3, feetPerCell: 5, tokens: [], fog: { enabled: false, revealed: '' },
+  }));
   const next = new Date(Date.now() + 5 * 86400_000);
   next.setHours(19, 0, 0, 0);
   const local = new Date(next.getTime() - next.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const cur = db.prepare('SELECT details FROM campaigns WHERE id = ?').get(campaignId) as any;
+  const cur = await one('SELECT details FROM campaigns WHERE id = ?', campaignId);
   const details = { ...JSON.parse(cur.details || '{}') };
   details.setting ||= 'The Shattered Coast';
   details.adventure ||= 'The Tide Choir';
   details.startDate ||= daysAgo(14);
   details.nextSession ||= local;
   details.usualTime ||= 'Fridays, 7pm';
-  db.prepare('UPDATE campaigns SET details = ? WHERE id = ?').run(JSON.stringify(details), campaignId);
+  await run('UPDATE campaigns SET details = ? WHERE id = ?', JSON.stringify(details), campaignId);
 }

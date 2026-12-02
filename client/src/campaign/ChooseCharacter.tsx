@@ -43,7 +43,7 @@ export default function ChooseCharacter({ onClose }: { onClose?: () => void }) {
             return (
               <button key={c.id} disabled={!!elsewhere || busy !== null} onClick={() => pick(c.id)}
                 className={cx('flex w-full cursor-pointer items-center gap-4 rounded-2xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50', current === c.id ? 'border-gold/60 bg-gold/10' : 'border-line bg-surface-2/60 hover:border-line-strong')}>
-                <Token color={c.data.color} icon={c.data.icon} size={44} />
+                <Token color={c.data.color} icon={c.data.icon} portrait={c.data.portrait} size={44} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{c.data.name}</div>
                   <div className="text-sm text-muted">Level {c.data.level} {c.data.species} {c.data.className}</div>

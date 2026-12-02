@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getSocket, useSocketEvent } from './socket';
 import { keys } from './queries';
-import type { CombatState, FeedItem } from '@shared/types';
+import type { BattleMap, CombatState, FeedItem, MapToken } from '@shared/types';
 
 /** Subscribe to a campaign's live events and keep React Query caches fresh. */
 export function useCampaignLive(campaignId: string, myUserId?: string) {
@@ -51,7 +51,37 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
   useSocketEvent('feed:new', useCallback((item: FeedItem) => {
     if (item.campaignId !== campaignId) return;
     qc.setQueryData<FeedItem[]>(keys.feed(campaignId), (old) => (old ? (old.some((x) => x.id === item.id) ? old : [...old.slice(-150), item]) : old));
+    if (item.visibility === 'whisper' && item.userId !== myUserId) {
+      toast(`🤫 ${item.data.characterName || item.userName} whispers:`, { description: item.data.text?.slice(0, 140), duration: 7000 });
+    }
+  }, [campaignId, qc, myUserId]));
+  useSocketEvent('handouts:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.handouts(campaignId) }), [campaignId, qc]));
+  useSocketEvent('rumor:new', useCallback((p: any) => {
+    if (!forThis(p)) return;
+    if (!/\/rumours\/?$/.test(window.location.pathname)) toast('🗣️ A new rumour was posted', { action: { label: 'Read', onClick: () => navigate(`/c/${campaignId}/rumours`) } });
+  }, [campaignId, navigate]));
+  useSocketEvent('map:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.maps(campaignId) }), [campaignId, qc]));
+  useSocketEvent('map:token', useCallback((p: { campaignId: string; mapId: string; token: MapToken; removed?: boolean }) => {
+    if (!forThis(p)) return;
+    qc.setQueryData<BattleMap[]>(keys.maps(campaignId), (old) =>
+      old?.map((m) => {
+        if (m.id !== p.mapId) return m;
+        const rest = m.tokens.filter((t) => t.id !== p.token.id);
+        return { ...m, tokens: p.removed ? rest : m.tokens.some((t) => t.id === p.token.id) ? m.tokens.map((t) => (t.id === p.token.id ? p.token : t)) : [...rest, p.token] };
+      }),
+    );
   }, [campaignId, qc]));
+  useSocketEvent('schedule:changed', useCallback((p: { campaignId: string; what: string }) => {
+    if (!forThis(p)) return;
+    qc.invalidateQueries({ queryKey: keys.schedule(campaignId) });
+    const onPage = /\/schedule\/?$/.test(window.location.pathname);
+    const isDm = qc.getQueryData<any>(keys.campaign(campaignId))?.role === 'dm';
+    if (!isDm && !onPage && (p.what === 'proposed' || p.what === 'confirmed')) {
+      toast(p.what === 'proposed' ? '📅 Your DM proposed dates for the next session' : '📅 The next session is confirmed!', {
+        action: { label: p.what === 'proposed' ? 'Vote' : 'View', onClick: () => navigate(`/c/${campaignId}/schedule`) }, duration: 8000,
+      });
+    }
+  }, [campaignId, qc, navigate]));
   useSocketEvent('campaign:deleted', useCallback((p: any) => {
     if (!forThis(p)) return;
     toast('This campaign was deleted by the DM.');
@@ -65,7 +95,6 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
     navigate('/');
   }, [campaignId, qc, navigate]));
 
-  void myUserId;
   return online;
 }
 

@@ -190,18 +190,22 @@ export function ProgressBar({ value, tone = 'gold', className }: { value: number
 
 // ---------- Token / avatar ----------
 
-export function Token({ color = '#e9b44c', icon, name, size = 40, ring }: { color?: string; icon?: string; name?: string; size?: number; ring?: boolean }) {
+export function Token({ color = '#e9b44c', icon, name, size = 40, ring, portrait }: { color?: string; icon?: string; name?: string; size?: number; ring?: boolean; portrait?: string | null }) {
   const initials = (name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div
-      className={cx('relative grid shrink-0 place-items-center rounded-full font-bold text-white', ring && 'ring-2 ring-gold ring-offset-2 ring-offset-bg')}
+      className={cx('relative grid shrink-0 place-items-center overflow-hidden rounded-full font-bold text-white', ring && 'ring-2 ring-gold ring-offset-2 ring-offset-bg')}
       style={{
         width: size, height: size, fontSize: size * (icon ? 0.46 : 0.36),
         background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88 60%, ${color}55)`,
-        boxShadow: `0 0 0 1px ${color}66 inset, 0 6px 16px -6px ${color}88`,
+        boxShadow: `0 0 0 ${portrait ? Math.max(2, size * 0.05) : 1}px ${color}${portrait ? '' : '66'} inset, 0 6px 16px -6px ${color}88`,
       }}
     >
-      {icon || initials}
+      {portrait ? (
+        <img src={`/api/images/${portrait}`} alt={name ? `${name}'s portrait` : ''} className="absolute inset-0 h-full w-full rounded-full object-cover" style={{ padding: Math.max(2, size * 0.05) }} loading="lazy" draggable={false} />
+      ) : (
+        icon || initials
+      )}
     </div>
   );
 }

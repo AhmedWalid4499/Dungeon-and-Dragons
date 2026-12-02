@@ -1,8 +1,8 @@
 {
-  "name": "questkeeper",
+  "name": "desperate-housewives-dnd",
   "private": true,
   "version": "1.0.0",
-  "description": "Run tabletop RPG campaigns with your friends: DM tools, character sheets, live combat and dice.",
+  "description": "Desperate Housewives D&D: run tabletop RPG campaigns with your friends. DM tools, character sheets, spells, battle maps, live combat and dice.",
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -11,9 +11,12 @@
     "dev": "concurrently -k -n api,web -c yellow,cyan \"node --disable-warning=ExperimentalWarning --import tsx --watch server/index.ts\" \"vite\"",
     "build": "vite build",
     "start": "node --disable-warning=ExperimentalWarning --import tsx server/index.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@electric-sql/pglite": "^0.6.1",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/cinzel": "^5.3.0",
     "@tanstack/react-query": "^5.108.4",
@@ -21,20 +24,26 @@
     "express": "^5.3.0",
     "lucide-react": "^1.86.0",
     "motion": "^14.14.0",
+    "nodemailer": "^10.6.3",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
     "sonner": "^2.0.8",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
     "tailwindcss": "^4.3.5",

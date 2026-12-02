@@ -1,24 +1,28 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import type { Request, Response, NextFunction } from 'express';
-import { db, newId } from './db';
+import { all, newId, one, run } from './db';
 import type { User } from '../shared/types';
 
 export const COOKIE = 'qk_session';
 const SESSION_DAYS = 30;
+const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
-export function hashPassword(password: string) {
+export async function hashPassword(password: string) {
   const salt = randomBytes(16);
-  const hash = scryptSync(password, salt, 64);
+  const hash = await scryptAsync(password, salt, 64);
   return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
-export function verifyPassword(password: string, stored: string) {
+export async function verifyPassword(password: string, stored: string) {
   const [, saltB64, hashB64] = stored.split('$');
   if (!saltB64 || !hashB64) return false;
   const expected = Buffer.from(hashB64, 'base64');
-  const actual = scryptSync(password, Buffer.from(saltB64, 'base64'), expected.length);
+  const actual = await scryptAsync(password, Buffer.from(saltB64, 'base64'), expected.length);
   return timingSafeEqual(actual, expected);
 }
+
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -26,15 +30,19 @@ export function parseCookies(header: string | undefined): Record<string, string>
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
     if (i < 0) continue;
-    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch {
+      /* ignore malformed cookie */
+    }
   }
   return out;
 }
 
-export function createSession(res: Response, req: Request, userId: string) {
+export async function createSession(res: Response, req: Request, userId: string) {
   const token = randomBytes(32).toString('base64url');
   const expires = Date.now() + SESSION_DAYS * 86400_000;
-  db.prepare('INSERT INTO auth_sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expires);
+  await run('INSERT INTO auth_sessions (token, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, expires);
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -44,26 +52,41 @@ export function createSession(res: Response, req: Request, userId: string) {
   });
 }
 
-export function destroySession(req: Request, res: Response) {
+export async function destroySession(req: Request, res: Response) {
   const token = parseCookies(req.headers.cookie)[COOKIE];
-  if (token) db.prepare('DELETE FROM auth_sessions WHERE token = ?').run(token);
+  if (token) await run('DELETE FROM auth_sessions WHERE token = ?', sha256(token));
   res.clearCookie(COOKIE, { path: '/' });
 }
 
-export function userFromToken(token: string | undefined): User | null {
+/** Sign the user out everywhere, optionally keeping the current browser signed in. */
+export async function destroyOtherSessions(userId: string, keepCookieToken?: string) {
+  if (keepCookieToken) await run('DELETE FROM auth_sessions WHERE user_id = ? AND token != ?', userId, sha256(keepCookieToken));
+  else await run('DELETE FROM auth_sessions WHERE user_id = ?', userId);
+}
+
+export function rowToUser(row: any): User {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    email: row.email ?? null,
+    isAdmin: !!row.is_admin,
+    tz: row.tz ?? null,
+  };
+}
+
+export async function userFromToken(token: string | undefined): Promise<User | null> {
   if (!token) return null;
-  const row = db
-    .prepare(
-      `SELECT u.id, u.username, u.display_name, s.expires_at FROM auth_sessions s
-       JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
-    )
-    .get(token) as any;
+  const row = await one(
+    `SELECT u.*, s.expires_at FROM auth_sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
+    sha256(token),
+  );
   if (!row) return null;
   if (row.expires_at < Date.now()) {
-    db.prepare('DELETE FROM auth_sessions WHERE token = ?').run(token);
+    await run('DELETE FROM auth_sessions WHERE token = ?', sha256(token));
     return null;
   }
-  return { id: row.id, username: row.username, displayName: row.display_name };
+  return rowToUser(row);
 }
 
 export function userFromCookieHeader(header: string | undefined) {
@@ -79,10 +102,15 @@ declare global {
   }
 }
 
-export function attachUser(req: Request, _res: Response, next: NextFunction) {
-  const user = userFromCookieHeader(req.headers.cookie);
-  if (user) req.user = user;
-  next();
+export async function attachUser(req: Request, _res: Response, next: NextFunction) {
+  if (!req.path.startsWith('/api')) return next();
+  try {
+    const user = await userFromCookieHeader(req.headers.cookie);
+    if (user) req.user = user;
+    next();
+  } catch (e) {
+    next(e);
+  }
 }
 
 export function requireUser(req: Request, res: Response, next: NextFunction) {
@@ -90,24 +118,38 @@ export function requireUser(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function createUser(username: string, displayName: string, password: string): User {
+const ADMIN_NAMES = (process.env.ADMIN_USERNAMES || '')
+  .split(',')
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+export async function createUser(username: string, displayName: string, password: string, email: string | null): Promise<User> {
   const id = newId();
-  db.prepare('INSERT INTO users (id, username, display_name, pass_hash) VALUES (?, ?, ?, ?)').run(
-    id,
-    username,
-    displayName,
-    hashPassword(password),
+  // The very first account (the site owner) is the admin, as is anyone listed in ADMIN_USERNAMES.
+  const first = !(await one('SELECT 1 FROM users LIMIT 1'));
+  const isAdmin = first || ADMIN_NAMES.includes(username.toLowerCase());
+  await run(
+    'INSERT INTO users (id, username, display_name, email, pass_hash, is_admin) VALUES (?, ?, ?, ?, ?, ?)',
+    id, username, displayName, email, await hashPassword(password), isAdmin,
   );
-  return { id, username, displayName };
+  return { id, username, displayName, email, isAdmin };
 }
 
-// Very small in-memory rate limiter for auth endpoints.
+/** Promote anyone in ADMIN_USERNAMES on start-up. */
+export async function syncAdmins() {
+  if (!ADMIN_NAMES.length) return;
+  const rows = await all('SELECT id, username FROM users WHERE is_admin = false');
+  for (const r of rows) if (ADMIN_NAMES.includes(String(r.username).toLowerCase())) await run('UPDATE users SET is_admin = true WHERE id = ?', r.id);
+}
+
+// Small in-memory rate limiter for sensitive endpoints.
 const attempts = new Map<string, { count: number; reset: number }>();
 export function rateLimit(key: string, max = 20, windowMs = 10 * 60_000) {
   const t = Date.now();
   const entry = attempts.get(key);
   if (!entry || entry.reset < t) {
     attempts.set(key, { count: 1, reset: t + windowMs });
+    if (attempts.size > 10_000) for (const [k, v] of attempts) if (v.reset < t) attempts.delete(k);
     return true;
   }
   entry.count++;

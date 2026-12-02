@@ -6,7 +6,13 @@ import { Toaster } from 'sonner';
 import { MotionConfig } from 'motion/react';
 import App from './App';
 import { ConfirmHost } from './components/ui';
+import { registerServiceWorker } from './lib/push';
+import { installErrorReporting } from './lib/errors';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles.css';
+
+installErrorReporting();
+registerServiceWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,7 +25,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <MotionConfig reducedMotion="user">
-          <App />
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
           <ConfirmHost />
           <Toaster
             theme="dark"
