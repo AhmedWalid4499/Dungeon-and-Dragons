@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/cinzel/600.css';
+@import '@fontsource/cinzel/700.css';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Cinzel', Georgia, serif;
+
+  --color-bg: #0a0c11;
+  --color-surface: #11141b;
+  --color-surface-2: #171b24;
+  --color-surface-3: #1f2430;
+  --color-line: rgb(255 255 255 / 0.07);
+  --color-line-strong: rgb(255 255 255 / 0.13);
+  --color-ink: #e9ebf0;
+  --color-muted: #9099a8;
+  --color-faint: #5d6675;
+
+  --color-gold: #e9b44c;
+  --color-gold-soft: #f6d58f;
+  --color-gold-deep: #b9822a;
+  --color-ember: #f2704a;
+  --color-arcane: #8b7cf6;
+
+  --color-ok: #34d399;
+  --color-info: #60a5fa;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --color-idle: #94a3b8;
+
+  --animate-pulse-gold: pulse-gold 2s ease-in-out infinite;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+}
+
+@keyframes pulse-gold {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(233 180 76 / 0.35); }
+  50% { box-shadow: 0 0 0 6px rgb(233 180 76 / 0); }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    min-height: 100dvh;
+    background-image:
+      radial-gradient(1200px 600px at 10% -10%, rgb(233 180 76 / 0.07), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgb(139 124 246 / 0.06), transparent 60%);
+    background-attachment: fixed;
+  }
+  ::selection {
+    background: rgb(233 180 76 / 0.35);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.12) transparent;
+  }
+  input, textarea, select, button {
+    font: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  input[type='number']::-webkit-inner-spin-button { opacity: 0.3; }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface/80 backdrop-blur-sm;
+  }
+  .card-hover {
+    @apply transition duration-200 hover:border-line-strong hover:bg-surface-2/80 hover:-translate-y-0.5;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-faint
+      transition outline-none focus:border-gold/60 focus:ring-2 focus:ring-gold/15;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted;
+  }
+  .heading {
+    @apply font-display tracking-wide;
+  }
+  .gold-text {
+    background: linear-gradient(180deg, var(--color-gold-soft), var(--color-gold));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .divider {
+    @apply h-px w-full bg-line;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-lg;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+}
