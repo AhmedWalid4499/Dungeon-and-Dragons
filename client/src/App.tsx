@@ -7,6 +7,7 @@ import { api } from './lib/api';
 import { resetSocket } from './lib/socket';
 import { Avatar, Button, PageLoader, cx } from './components/ui';
 import { Brand, Logo } from './components/Logo';
+import StorageBanner from './components/StorageBanner';
 import AuthPage from './pages/AuthPage';
 import HomePage from './pages/HomePage';
 const CharacterWizard = lazy(() => import('./pages/CharacterWizard'));
@@ -19,6 +20,15 @@ const SpellsPage = lazy(() => import('./pages/SpellsPage'));
 const PrintCharacter = lazy(() => import('./pages/PrintCharacter'));
 
 export default function App() {
+  return (
+    <>
+      <StorageBanner />
+      <AppRoutes />
+    </>
+  );
+}
+
+function AppRoutes() {
   const { data: user, isLoading } = useMe();
   const location = useLocation();
   // Let the server know our time zone so session emails show local times.

@@ -8,6 +8,7 @@ import {
 } from './auth';
 import { fail, h, str, siteUrl } from './http';
 import { mailConfigured, resetEmail, sendMail } from './mail';
+import { storageStatus } from './storage';
 
 export const account = Router();
 
@@ -44,7 +45,7 @@ async function createResetLink(base: string, userId: string) {
 // ---------- sign up / sign in ----------
 
 account.get('/auth/config', (_req, res) => {
-  res.json({ emailEnabled: mailConfigured() });
+  res.json({ emailEnabled: mailConfigured(), storage: storageStatus() });
 });
 
 account.post(

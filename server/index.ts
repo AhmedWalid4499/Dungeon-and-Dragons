@@ -6,6 +6,7 @@ import { attachUser, syncAdmins } from './auth';
 import { api } from './api';
 import { initRealtime } from './realtime';
 import { closeDb, initDb, one } from './db';
+import { guardStorage } from './storage';
 import { mailConfigured } from './mail';
 import { startReminders } from './scheduleApi';
 import { reportError } from './errors';
@@ -75,11 +76,12 @@ process.on('unhandledRejection', (e: any) => {
 
 async function main() {
   const kind = await initDb();
+  const storage = guardStorage(kind);
   await syncAdmins();
   startReminders();
   server.listen(PORT, () => {
     console.log(`Desperate Housewives D&D listening on port ${PORT}`);
-    console.log(`  database: ${kind === 'postgres' ? 'PostgreSQL (DATABASE_URL)' : 'embedded Postgres in ./data'}`);
+    console.log(`  database: ${kind === 'postgres' ? 'PostgreSQL (DATABASE_URL)' : 'embedded Postgres in ./data'}${storage.persistent ? '' : '  <-- NOT PERMANENT, see warning above'}`);
     console.log(`  email:    ${mailConfigured() ? 'enabled' : 'not configured (admins can create reset links)'}`);
   });
 }

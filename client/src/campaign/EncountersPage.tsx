@@ -36,7 +36,7 @@ export default function EncountersPage() {
         subtitle="Browse every SRD monster, build a fight, check how tough it is for your party, then send it to the combat tracker in one click." />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="order-2 lg:order-1">
-          <MonsterBrowser onAdd={add} counts={counts} addLabel="Add" onRoll={(expr, label) => roll(expr, { label, private: true })} />
+          <MonsterBrowser onAdd={add} counts={counts} addLabel="Add" onRoll={(expr, label) => roll(expr, { label })} />
         </div>
         <div className="order-1 lg:order-2">
           <div className="lg:sticky lg:top-4">

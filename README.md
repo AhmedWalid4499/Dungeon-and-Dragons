@@ -44,7 +44,7 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 
 ### Handouts, whispers and rumours
 - **Handouts**: letters, maps and portraits with text and an image. Keep them hidden, reveal them to the whole party, or give them to chosen players. The handout pops up on their screen.
-- **Whispers**: private chat between the DM and one player (players can whisper only to the DM). Secret rolls work in whispers too.
+- **Whispers**: private chat between the DM and one player (players can whisper only to the DM). Dice rolls are always public, even when typed in a whisper.
 - **Rumours & gossip board**: players pin up what they heard (anonymously if they like). The DM secretly marks each one true, half true or false, and can stamp the verdict for everyone later.
 
 ### Character extras
@@ -93,7 +93,7 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - The DM can regenerate the code or remove players at any time.
 
 ### Live table (real time for everyone)
-- **Dice**: rolled on the server so nobody can fudge them. Supports advantage/disadvantage, `4d6kh3`-style notation, and private rolls to the DM.
+- **Dice**: rolled on the server so nobody can fudge them. Supports advantage/disadvantage, `4d6kh3`-style notation. Every roll is shown to the whole table.
 - **Chat**: type `/r 1d20+5 Stealth` to roll from the chat box.
 - **Combat tracker**:
   - The DM adds the party and monsters (HP as a number or as dice like `2d8+2`), rolls initiative for NPCs and runs turns and rounds.
@@ -134,6 +134,7 @@ Or use your own mail server with `SMTP_URL` (for example `smtps://user:password@
 | --- | --- | --- |
 | `PORT` | `3001` | Port the server listens on |
 | `DATABASE_URL` | (none) | PostgreSQL connection string. Without it, an embedded database is stored in `./data` |
+| `REQUIRE_DATABASE` | (off) | Set to `true` to make the app refuse to start without `DATABASE_URL`. Even without it, on Railway (or Render/Heroku) with no database the app logs a loud warning and shows a red banner on every page, because accounts would be wiped on each redeploy |
 | `DATABASE_SSL` | automatic | `true` or `false` to force SSL on or off for the database |
 | `ADMIN_USERNAMES` | (none) | Comma-separated usernames to make site admins |
 | `ANTHROPIC_API_KEY` | (none) | Turns on the AI helpers. Create a key at [console.anthropic.com](https://console.anthropic.com). Usage is billed by Anthropic. |
