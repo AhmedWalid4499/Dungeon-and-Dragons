@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getSocket, useSocketEvent } from './socket';
 import { keys } from './queries';
-import type { CombatState, FeedItem } from '@shared/types';
+import type { BattleMap, CombatState, FeedItem, MapToken } from '@shared/types';
 
 /** Subscribe to a campaign's live events and keep React Query caches fresh. */
 export function useCampaignLive(campaignId: string, myUserId?: string) {
@@ -51,6 +51,17 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
   useSocketEvent('feed:new', useCallback((item: FeedItem) => {
     if (item.campaignId !== campaignId) return;
     qc.setQueryData<FeedItem[]>(keys.feed(campaignId), (old) => (old ? (old.some((x) => x.id === item.id) ? old : [...old.slice(-150), item]) : old));
+  }, [campaignId, qc]));
+  useSocketEvent('map:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.maps(campaignId) }), [campaignId, qc]));
+  useSocketEvent('map:token', useCallback((p: { campaignId: string; mapId: string; token: MapToken; removed?: boolean }) => {
+    if (!forThis(p)) return;
+    qc.setQueryData<BattleMap[]>(keys.maps(campaignId), (old) =>
+      old?.map((m) => {
+        if (m.id !== p.mapId) return m;
+        const rest = m.tokens.filter((t) => t.id !== p.token.id);
+        return { ...m, tokens: p.removed ? rest : m.tokens.some((t) => t.id === p.token.id) ? m.tokens.map((t) => (t.id === p.token.id ? p.token : t)) : [...rest, p.token] };
+      }),
+    );
   }, [campaignId, qc]));
   useSocketEvent('campaign:deleted', useCallback((p: any) => {
     if (!forThis(p)) return;

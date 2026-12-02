@@ -3,8 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   ArrowUpCircle, BedDouble, Coffee, Footprints, Heart, HeartCrack, Plus, Shield, Skull, Sparkles, Star, Swords, Trash2, Wand2, Zap,
-  Backpack, BookOpen, ScrollText, Eye, Crosshair,
+  Backpack, BookOpen, ScrollText, Eye, Crosshair, ChevronDown,
 } from 'lucide-react';
+import { SPELL_CLASSES, SpellBrowser, SpellDetails, SpellLevelBadge, SpellTags, spellDamage, useSpellIndex } from './spells';
 import {
   ABILITIES, ABILITY_NAMES, CLASSES, CLASS_NAMES, CONDITIONS, SKILLS, SKILL_KEYS, SPECIES_NAMES, BACKGROUND_NAMES, ALIGNMENTS,
   fmtMod, mod, profBonus, spellSlotsFor, type Ability, type Skill,
@@ -372,7 +373,7 @@ function ListRow({ children, onDelete }: { children: ReactNode; onDelete?: () =>
     <motion.div layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="group flex items-center gap-3 rounded-xl border border-line bg-surface-2/60 px-3 py-2.5">
       <div className="min-w-0 flex-1">{children}</div>
       {onDelete && (
-        <button onClick={onDelete} className="cursor-pointer text-faint opacity-0 transition hover:text-bad group-hover:opacity-100 focus:opacity-100" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
+        <button onClick={onDelete} className="cursor-pointer text-faint opacity-0 transition hover:text-bad group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
       )}
     </motion.div>
   );
@@ -415,21 +416,35 @@ function AttacksTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; 
 function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; edit: boolean; roll: (e: string, l: string) => void }) {
   const slots = spellSlotsFor(d.className, d.level);
   const [form, setForm] = useState({ name: '', level: 0 });
+  const [browse, setBrowse] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const index = useSpellIndex();
   const atk = spellAttack(d);
+  const dc = spellSaveDc(d);
   const byLevel = [...d.spells].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const known = new Set(d.spells.map((s) => s.srdId).filter(Boolean) as string[]);
+  const maxSlot = slots.reduce((m, n, i) => (n > 0 ? i + 1 : m), 0);
   function toggleSlot(i: number, j: number) {
     const used = [...d.slotsUsed];
     while (used.length <= i) used.push(0);
     used[i] = used[i] > j ? j : j + 1;
     patch({ slotsUsed: used });
   }
+  function addCustom() {
+    if (!form.name.trim()) return;
+    patch({ spells: [...d.spells, { id: uid(), name: form.name.trim(), level: form.level }] });
+    setForm({ ...form, name: '' });
+  }
   return (
     <div className="space-y-5">
       {slots.length > 0 ? (
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold">Spell slots {CLASSES[d.className]?.caster === 'pact' && <span className="font-normal text-muted">(Pact Magic, short rest)</span>}</span>
-            {atk !== undefined && <Button size="sm" variant="subtle" onClick={() => roll(d20Expr(atk), 'Spell attack')}><Crosshair className="h-3.5 w-3.5" />Spell attack {fmtMod(atk)}</Button>}
+            <div className="flex flex-wrap items-center gap-2">
+              {dc !== undefined && <Badge tone="arcane">Save DC {dc}</Badge>}
+              {atk !== undefined && <Button size="sm" variant="subtle" onClick={() => roll(d20Expr(atk), 'Spell attack')}><Crosshair className="h-3.5 w-3.5" />Spell attack {fmtMod(atk)}</Button>}
+            </div>
           </div>
           <div className="flex flex-wrap gap-3">
             {slots.map((n, i) => n > 0 && (
@@ -438,7 +453,7 @@ function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; e
                 <div className="flex gap-1.5">
                   {Array.from({ length: n }).map((_, j) => {
                     const used = (d.slotsUsed[i] ?? 0) > j;
-                    return <button key={j} disabled={!edit} onClick={() => toggleSlot(i, j)} title={used ? 'Used' : 'Available'}
+                    return <button key={j} disabled={!edit} onClick={() => toggleSlot(i, j)} title={used ? 'Used' : 'Available'} aria-label={`Level ${i + 1} slot ${j + 1}: ${used ? 'used' : 'available'}`}
                       className={cx('h-5 w-5 cursor-pointer rounded-md border-2 transition', used ? 'border-line-strong bg-transparent' : 'border-arcane bg-arcane/60 shadow-[0_0_10px_-2px] shadow-arcane')} />;
                   })}
                 </div>
@@ -449,31 +464,80 @@ function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; e
       ) : (
         <p className="text-sm text-faint">{d.className} has no spell slots{d.subclass ? '' : ' (some subclasses add spellcasting)'}. You can still track spells below.</p>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Known spells <span className="font-normal text-muted">({d.spells.length})</span></span>
+        {edit && <Button size="sm" variant="primary" onClick={() => setBrowse(true)}><BookOpen className="h-3.5 w-3.5" />Browse spell list</Button>}
+      </div>
+
+      {byLevel.length === 0 && (
+        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-faint">
+          No spells yet.{edit && <> Tap <b className="text-muted">Browse spell list</b> to pick from all 339 SRD spells.</>}
+        </p>
+      )}
       <div className="space-y-2">
-        {byLevel.map((s) => (
-          <ListRow key={s.id} onDelete={edit ? () => patch({ spells: d.spells.filter((x) => x.id !== s.id) }) : undefined}>
-            <div className="flex items-center gap-3">
-              <Badge tone={s.level === 0 ? 'idle' : 'arcane'}>{s.level === 0 ? 'Cantrip' : `Lv ${s.level}`}</Badge>
-              <span className="flex-1 truncate font-medium">{s.name}</span>
-              {s.level > 0 && (
-                <button disabled={!edit} onClick={() => patch({ spells: d.spells.map((x) => (x.id === s.id ? { ...x, prepared: !x.prepared } : x)) })}
-                  className={cx('cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold', s.prepared ? 'bg-gold/15 text-gold' : 'text-faint hover:text-muted')}>
-                  {s.prepared ? 'Prepared' : 'Prepare'}
+        {byLevel.map((s) => {
+          const srd = s.srdId ? index.get(s.srdId) : undefined;
+          const isOpen = open === s.id;
+          const dmg = srd ? spellDamage(srd, d.level) : null;
+          return (
+            <ListRow key={s.id} onDelete={edit ? () => patch({ spells: d.spells.filter((x) => x.id !== s.id) }) : undefined}>
+              <div className="flex items-center gap-3">
+                <SpellLevelBadge level={s.level} />
+                <button className={cx('flex min-w-0 flex-1 items-center gap-1.5 text-left', srd && 'cursor-pointer')} onClick={() => srd && setOpen(isOpen ? null : s.id)} aria-expanded={srd ? isOpen : undefined}>
+                  <span className="truncate font-medium">{s.name}</span>
+                  {srd && <SpellTags s={srd} />}
+                  {srd && <ChevronDown className={cx('h-3.5 w-3.5 shrink-0 text-faint transition', isOpen && 'rotate-180')} />}
                 </button>
-              )}
-            </div>
-          </ListRow>
-        ))}
+                {dmg && (
+                  <button onClick={() => roll(dmg, `${s.name} damage`)} title={`Roll ${dmg}`} className="hidden cursor-pointer rounded-md bg-white/5 px-2 py-0.5 font-mono text-[11px] text-muted hover:text-gold sm:block">{dmg}</button>
+                )}
+                {s.level > 0 && (
+                  <button disabled={!edit} onClick={() => patch({ spells: d.spells.map((x) => (x.id === s.id ? { ...x, prepared: !x.prepared } : x)) })}
+                    className={cx('cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold', s.prepared ? 'bg-gold/15 text-gold' : 'text-faint hover:text-muted')}>
+                    {s.prepared ? 'Prepared' : 'Prepare'}
+                  </button>
+                )}
+              </div>
+              <AnimatePresence initial={false}>
+                {srd && isOpen && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                    <div className="pt-3"><SpellDetails s={srd} onRoll={roll} charLevel={d.level} /></div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </ListRow>
+          );
+        })}
       </div>
       {edit && (
-        <div className="flex gap-2">
-          <Input placeholder="Spell name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && form.name && (patch({ spells: [...d.spells, { id: uid(), name: form.name, level: form.level }] }), setForm({ ...form, name: '' }))} />
-          <Select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className="w-32">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => <option key={l} value={l}>{l === 0 ? 'Cantrip' : `Level ${l}`}</option>)}
-          </Select>
-          <Button variant="primary" onClick={() => { if (form.name) { patch({ spells: [...d.spells, { id: uid(), name: form.name, level: form.level }] }); setForm({ ...form, name: '' }); } }}><Plus className="h-4 w-4" /></Button>
+        <div>
+          <div className="mb-1.5 text-xs text-faint">Homebrew or a spell from another book? Add it by name:</div>
+          <div className="flex gap-2">
+            <Input placeholder="Spell name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && addCustom()} />
+            <Select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className="w-32">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => <option key={l} value={l}>{l === 0 ? 'Cantrip' : `Level ${l}`}</option>)}
+            </Select>
+            <Button variant="primary" onClick={addCustom} aria-label="Add spell"><Plus className="h-4 w-4" /></Button>
+          </div>
         </div>
       )}
+      <Modal open={browse} onClose={() => setBrowse(false)} title={`Add spells for ${d.name || 'your character'}`} width="max-w-3xl">
+        <p className="-mt-1 mb-4 text-sm text-muted">
+          Showing {SPELL_CLASSES.includes(d.className) ? <b className="text-ink">{d.className}</b> : 'all'} spells
+          {maxSlot > 0 ? <> up to level {maxSlot}</> : null}. Change the filters to see others.
+        </p>
+        <SpellBrowser
+          defaultClass={d.className}
+          maxLevel={maxSlot > 0 ? maxSlot : undefined}
+          picked={known}
+          charLevel={d.level}
+          onPick={(sp) => {
+            patch({ spells: [...d.spells, { id: uid(), name: sp.name, level: sp.level, srdId: sp.id, prepared: sp.level > 0 ? false : undefined }] });
+            toast.success(`${sp.name} added`);
+          }}
+        />
+      </Modal>
     </div>
   );
 }

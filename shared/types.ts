@@ -5,6 +5,8 @@ export interface User {
   id: string;
   username: string;
   displayName: string;
+  email?: string | null;
+  isAdmin?: boolean;
 }
 
 export type Role = 'dm' | 'player';
@@ -64,6 +66,7 @@ export interface Campaign {
   details: CampaignDetails;
   role: Role;
   members: Member[];
+  activeMapId: string | null;
   createdAt: string;
 }
 
@@ -111,6 +114,8 @@ export interface Spell {
   level: number; // 0 = cantrip
   prepared?: boolean;
   notes?: string;
+  /** Id of the matching spell in the built-in SRD spell list. */
+  srdId?: string;
 }
 export interface Feature {
   id: string;
@@ -217,4 +222,72 @@ export interface FeedItem {
     roll?: RollResult;
   };
   createdAt: string;
+}
+
+/** A spell from the built-in SRD 5.2 spell list. */
+export interface SrdSpell {
+  id: string;
+  name: string;
+  level: number;
+  school: string;
+  classes: string[];
+  castingTime: string;
+  range: string;
+  components: string;
+  material?: string;
+  duration: string;
+  concentration: boolean;
+  ritual: boolean;
+  description: string;
+  higherLevel?: string;
+  attack?: 'melee' | 'ranged';
+  damage?: { type?: string; bySlot?: Record<string, string>; byCharLevel?: Record<string, string> };
+}
+
+// ---------- battle maps ----------
+
+export type MapBackground =
+  | { kind: 'none' }
+  | { kind: 'image'; imageId: string }
+  | { kind: 'url'; url: string }
+  | { kind: 'generated'; style: GeneratedMapStyle; seed: number };
+
+export type GeneratedMapStyle = 'dungeon' | 'cavern' | 'forest' | 'tavern';
+
+export interface MapToken {
+  id: string;
+  name: string;
+  /** Top-left cell. */
+  x: number;
+  y: number;
+  /** Size in cells (1 = medium, 2 = large, ...). */
+  size: number;
+  color: string;
+  icon?: string;
+  characterId?: string;
+  combatantId?: string;
+  hidden?: boolean;
+  /** Enemy / ally / party - used for colour hints and player HP display. */
+  side?: CombatSide;
+}
+
+export interface BattleMap {
+  id: string;
+  name: string;
+  background: MapBackground;
+  cols: number;
+  rows: number;
+  /** Pixels per grid cell in the source image (for image backgrounds). */
+  cellPx: number;
+  offsetX: number;
+  offsetY: number;
+  showGrid: boolean;
+  gridOpacity: number;
+  /** Feet per square, for the ruler. */
+  feetPerCell: number;
+  tokens: MapToken[];
+  fog: { enabled: boolean; /** base64 bitset, one bit per cell, 1 = revealed */ revealed: string };
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }

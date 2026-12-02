@@ -1,17 +1,20 @@
 import { Navigate, Route, Routes, useLocation, Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LogOut, Swords, Users, ScrollText } from 'lucide-react';
+import { BookOpen, LogOut, Swords, Users, ScrollText } from 'lucide-react';
 import { useMe, keys } from './lib/queries';
 import { api } from './lib/api';
 import { resetSocket } from './lib/socket';
 import { Avatar, Button, PageLoader, cx } from './components/ui';
-import { Logo } from './components/Logo';
+import { Brand, Logo } from './components/Logo';
 import AuthPage from './pages/AuthPage';
 import HomePage from './pages/HomePage';
 import CharacterWizard from './pages/CharacterWizard';
 import CharacterPage from './pages/CharacterPage';
 import JoinPage from './pages/JoinPage';
 import CampaignShell from './campaign/CampaignShell';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import AccountPage from './pages/AccountPage';
+import SpellsPage from './pages/SpellsPage';
 
 export default function App() {
   const { data: user, isLoading } = useMe();
@@ -23,6 +26,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/reset/:token" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />} />
       </Routes>
     );
@@ -31,6 +35,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Navigate to={new URLSearchParams(location.search).get('next') || '/'} replace />} />
+      <Route path="/reset/:token" element={<ResetPasswordPage />} />
       <Route path="/c/:id/*" element={<CampaignShell />} />
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
@@ -39,6 +44,8 @@ export default function App() {
         <Route path="/characters/:id" element={<CharacterPage />} />
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/spells" element={<SpellsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -66,21 +73,22 @@ function MainLayout() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5">
             <Logo size={30} />
-            <span className="heading hidden text-lg font-bold sm:block"><span className="gold-text">Questkeeper</span></span>
+            <Brand className="hidden md:block" />
           </Link>
-          <nav className="ml-2 flex items-center gap-1">
+          <nav className="flex items-center gap-0.5 sm:ml-2 sm:gap-1">
             <NavLink to="/" end className={navItem}><Swords className="h-4 w-4" /><span className="hidden sm:inline">Campaigns</span></NavLink>
             <NavLink to="/characters" className={navItem}><Users className="h-4 w-4" /><span className="hidden sm:inline">Characters</span></NavLink>
+            <NavLink to="/spells" className={navItem}><BookOpen className="h-4 w-4" /><span className="hidden sm:inline">Spells</span></NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => navigate('/join')} className="hidden sm:inline-flex"><ScrollText className="h-4 w-4" />Join with code</Button>
-            <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3">
+            <Link to="/account" title="Your account" className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-1 transition hover:border-line-strong sm:pr-3">
               <Avatar name={user!.displayName} size={28} />
-              <span className="max-w-[120px] truncate text-sm font-medium">{user!.displayName}</span>
-            </div>
+              <span className="hidden max-w-[120px] truncate text-sm font-medium sm:block">{user!.displayName}</span>
+            </Link>
             <Button variant="ghost" size="icon-sm" onClick={logout} title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
