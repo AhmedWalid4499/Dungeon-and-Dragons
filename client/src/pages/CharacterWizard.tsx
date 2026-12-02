@@ -1,3 +1,4 @@
+import { PortraitPicker } from '../components/Portrait';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -49,6 +50,7 @@ export default function CharacterWizard() {
   const [icon, setIcon] = useState('⚔️');
   const [backstory, setBackstory] = useState('');
   const [appearance, setAppearance] = useState('');
+  const [portrait, setPortrait] = useState('');
   const [saving, setSaving] = useState(false);
 
   const cls = CLASSES[className];
@@ -141,7 +143,7 @@ export default function CharacterWizard() {
       ...blankCharacter(),
       name: name.trim(), species, className, background, alignment, level, subclass: level >= 3 ? subclass || cls.subclass : '',
       abilities: finalScores, saveProfs: cls.saves, skillProfs: [...new Set([...fixedBgSkills, ...classSkills])],
-      maxHp, hp: maxHp, ac: 10 + mod(finalScores.dex), speed: sp.speed, initiativeBonus: bg.feat === 'Alert' ? profBonus(level) : 0, color, icon, backstory, appearance,
+      maxHp, hp: maxHp, ac: 10 + mod(finalScores.dex), speed: sp.speed, initiativeBonus: bg.feat === 'Alert' ? profBonus(level) : 0, color, icon, backstory, appearance, ...(portrait ? { portrait } : {}),
       proficiencies: `Armor: ${cls.armor}`,
       features: [
         ...sp.traits.map((t) => ({ id: uidSafe(), name: t, source: species })),
@@ -390,7 +392,7 @@ export default function CharacterWizard() {
               </div>
               <div className="card h-fit p-5">
                 <div className="flex items-center gap-3">
-                  <Token color={color} icon={icon} size={56} />
+                  <PortraitPicker color={color} icon={icon} name={name} portrait={portrait} size={56} editable onChange={setPortrait} />
                   <div>
                     <div className="text-lg font-semibold">{name || 'Unnamed hero'}</div>
                     <div className="text-sm text-muted">Level {level} {species} {className}</div>

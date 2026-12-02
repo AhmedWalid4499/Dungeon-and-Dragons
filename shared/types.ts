@@ -7,6 +7,8 @@ export interface User {
   displayName: string;
   email?: string | null;
   isAdmin?: boolean;
+  /** IANA time zone reported by the user's browser, used for emails. */
+  tz?: string | null;
 }
 
 export type Role = 'dm' | 'player';
@@ -44,6 +46,8 @@ export interface CharacterSummary {
   spellSaveDc?: number;
   color: string;
   icon: string;
+  /** Uploaded portrait image id. */
+  portrait?: string | null;
   conditions: string[];
 }
 
@@ -83,7 +87,7 @@ export interface CampaignListItem {
   updatedAt: string;
 }
 
-export type RecordKind = 'session' | 'quest' | 'npc' | 'location' | 'loot' | 'thread';
+export type RecordKind = 'session' | 'quest' | 'npc' | 'location' | 'loot' | 'thread' | 'encounter' | 'rumor';
 
 export interface CampaignRecord {
   id: string;
@@ -107,6 +111,8 @@ export interface InventoryItem {
   qty: number;
   equipped?: boolean;
   notes?: string;
+  /** SRD item this came from (for stats and descriptions). */
+  srdId?: string;
 }
 export interface Spell {
   id: string;
@@ -164,6 +170,8 @@ export interface CharacterData {
   notes?: string;
   color: string;
   icon: string;
+  /** Uploaded portrait image id (shown on the sheet and on map tokens). */
+  portrait?: string;
 }
 
 export interface Character {
@@ -198,6 +206,12 @@ export interface Combatant {
   status?: 'healthy' | 'bloodied' | 'down';
   color?: string;
   icon?: string;
+  /** Id of the SRD monster this combatant was created from. */
+  monsterId?: string;
+  /** Token size in grid squares (1 = Medium or smaller, 2 = Large, ...). */
+  size?: number;
+  /** Portrait image id (filled in for party members). */
+  portrait?: string;
 }
 
 export interface CombatState {
@@ -214,7 +228,10 @@ export interface FeedItem {
   userId: string;
   userName: string;
   type: 'roll' | 'chat' | 'system';
-  visibility: 'all' | 'dm';
+  /** 'dm' = private roll or message to the DM; 'whisper' = private chat between two people. */
+  visibility: 'all' | 'dm' | 'whisper';
+  toUserId?: string | null;
+  toName?: string | null;
   data: {
     text?: string;
     label?: string;
@@ -290,4 +307,103 @@ export interface BattleMap {
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+// ---------- SRD monsters & items ----------
+
+export interface SrdMonsterAction {
+  name: string;
+  desc: string;
+  /** Attack roll bonus. */
+  hit?: number;
+  dmg?: { dice: string; type: string }[];
+  dc?: { ability: string; value: number };
+  usage?: string;
+}
+
+/** A creature from the SRD 5.2 monster list. */
+export interface SrdMonster {
+  id: string;
+  name: string;
+  size: string;
+  type: string;
+  subtype?: string;
+  alignment?: string;
+  ac: number;
+  acNote?: string;
+  hp: number;
+  hpRoll?: string;
+  speed?: string;
+  abilities: Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number>;
+  cr: string;
+  crNum: number;
+  xp: number;
+  pb: number;
+  senses?: string;
+  passive: number;
+  languages?: string;
+  tokenSize: number;
+  saves?: Record<string, number>;
+  skills?: Record<string, number>;
+  resist?: string;
+  immune?: string;
+  vuln?: string;
+  condImmune?: string;
+  traits?: SrdMonsterAction[];
+  actions?: SrdMonsterAction[];
+  bonus?: SrdMonsterAction[];
+  reactions?: SrdMonsterAction[];
+  legendary?: SrdMonsterAction[];
+}
+
+/** Equipment or a magic item from the SRD 5.2. */
+export interface SrdItem {
+  id: string;
+  name: string;
+  cat: 'Weapon' | 'Armor' | 'Tool' | 'Focus' | 'Ammunition' | 'Gear' | 'Magic';
+  sub?: string;
+  cost?: string;
+  weight?: number;
+  dmg?: string;
+  dmgType?: string;
+  versatile?: string;
+  props?: string[];
+  mastery?: string;
+  range?: string;
+  ranged?: boolean;
+  ac?: number;
+  acDex?: number;
+  stealthDis?: boolean;
+  strMin?: number;
+  rarity?: string;
+  attune?: boolean;
+  meta?: string;
+  desc?: string;
+}
+
+// ---------- scheduling ----------
+
+export type RsvpAnswer = 'yes' | 'no' | 'maybe';
+
+export interface ScheduleOption {
+  id: string;
+  /** Epoch milliseconds. */
+  startsAt: number;
+  durationMin: number;
+  note: string;
+  status: 'proposed' | 'confirmed' | 'cancelled';
+  rsvps: { userId: string; answer: RsvpAnswer }[];
+}
+
+// ---------- handouts ----------
+
+export interface Handout {
+  id: string;
+  title: string;
+  body: string;
+  imageId: string | null;
+  /** 'all' = the whole party; otherwise the user ids it is shared with (empty = draft). */
+  sharedWith: 'all' | string[];
+  createdAt: string;
+  updatedAt: string;
 }

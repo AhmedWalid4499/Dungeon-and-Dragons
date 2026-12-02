@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarClock, Crown, KeyRound, Plus, ScrollText, Sparkles, Swords, Users, UserPlus } from 'lucide-react';
+import { ArchiveRestore, CalendarClock, Crown, KeyRound, Plus, ScrollText, Sparkles, Swords, Users, UserPlus } from 'lucide-react';
 import { useCampaigns, useCharacters, keys } from '../lib/queries';
 import { api, errMsg } from '../lib/api';
 import { Badge, Button, Empty, Field, Input, Modal, PageHeader, Segmented, Textarea, Toggle, Token, cx } from '../components/ui';
@@ -109,7 +109,7 @@ function CampaignCard({ c, index }: { c: CampaignListItem; index: number }) {
           </div>
           {c.myCharacter && (
             <div className="absolute -bottom-5 left-5">
-              <Token color={c.myCharacter.color} icon={c.myCharacter.icon} size={44} />
+              <Token color={c.myCharacter.color} icon={c.myCharacter.icon} portrait={c.myCharacter.portrait} size={44} />
             </div>
           )}
         </div>
@@ -138,6 +138,25 @@ function CreateCampaignModal({ open, onClose }: { open: boolean; onClose: () => 
   const navigate = useNavigate();
   const qc = useQueryClient();
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [restoring, setRestoring] = useState(false);
+  async function restore(file: File) {
+    setRestoring(true);
+    try {
+      // Sent as raw bytes so large backups (with map images) aren't limited like normal JSON requests.
+      const r = await api.upload<{ id: string; name: string; counts: { records: number; maps: number; handouts: number } }>(
+        `/campaign-import${name.trim() ? `?name=${encodeURIComponent(name.trim())}` : ''}`, new Blob([file], { type: 'application/octet-stream' }),
+      );
+      qc.invalidateQueries({ queryKey: keys.campaigns });
+      toast.success(`Restored “${r.name}”: ${r.counts.records} notes, ${r.counts.maps} maps, ${r.counts.handouts} handouts. Share the new join code with your players.`);
+      navigate(`/c/${r.id}`);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -165,7 +184,9 @@ function CreateCampaignModal({ open, onClose }: { open: boolean; onClose: () => 
         <div className="rounded-xl border border-line bg-surface-2/60 p-3">
           <Toggle checked={sample} onChange={setSample} label={<span><span className="font-medium">Start with example content</span><span className="block text-xs text-muted">Adds sample sessions, quests and NPCs you can edit or delete.</span></span>} />
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) restore(f); }} />
+          <Button type="button" variant="ghost" className="mr-auto" loading={restoring} onClick={() => fileRef.current?.click()} title="Restore a campaign from a backup file"><ArchiveRestore className="h-4 w-4" />Restore from backup</Button>
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" loading={loading}><Sparkles className="h-4 w-4" />Create campaign</Button>
         </div>
@@ -245,7 +266,7 @@ function CharacterCard({ c, index }: { c: Character; index: number }) {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04 }}>
       <Link to={`/characters/${c.id}`} className="card card-hover flex items-center gap-4 p-5">
-        <Token color={d.color} icon={d.icon} size={56} />
+        <Token color={d.color} icon={d.icon} portrait={d.portrait} size={56} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold">{d.name}</h3>
           <p className="truncate text-sm text-muted">Level {d.level} {d.species} {d.className}</p>

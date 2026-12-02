@@ -4,10 +4,10 @@ import { Eye, EyeOff, Lock, Plus, Search, Trash2 } from 'lucide-react';
 import type { CampaignRecord, RecordKind } from '@shared/types';
 import { useRecordMutations, useRecordsOf } from '../lib/queries';
 import { Badge, Button, Drawer, Empty, Field, Input, PageHeader, Select, Textarea, Toggle, confirmDialog, cx, toneFor, toneBg } from '../components/ui';
-import { CONFIGS, type KindConfig } from './recordConfigs';
+import { CONFIGS, type KindConfig, type ListKind } from './recordConfigs';
 import { useCampaignCtx } from './context';
 
-export default function RecordsPage({ kind }: { kind: RecordKind }) {
+export default function RecordsPage({ kind }: { kind: ListKind }) {
   const cfg = CONFIGS[kind];
   const { campaign, isDm } = useCampaignCtx();
   const { data: records, isLoading } = useRecordsOf(campaign.id, kind);

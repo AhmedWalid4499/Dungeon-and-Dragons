@@ -3,9 +3,14 @@ import { randomInt } from 'node:crypto';
 import { all, newId, newJoinCode, now, one, parseJson, run, tx } from './db';
 import { rateLimit, requireUser } from './auth';
 import { emitTo, evict, presence, rooms } from './realtime';
-import { addFeed, fail, h, isObj, jsonSize, membership, requireDm, requireMember, str, touchCampaign, type MemberRow } from './http';
+import { addFeed, cleanDetails, cleanRecordData, fail, h, isObj, jsonSize, membership, requireDm, requireMember, str, touchCampaign, type MemberRow } from './http';
 import { account } from './accountApi';
 import { maps } from './mapsApi';
+import { schedule } from './scheduleApi';
+import { handouts } from './handoutsApi';
+import { backup } from './backupApi';
+import { ai } from './aiApi';
+import { push, pushTo } from './push';
 import { seedSampleCampaign } from './seed';
 import { roll as rollDice, type RollMode } from '../shared/dice';
 import { normalizeCharacter, summarize, initiativeOf } from '../shared/character';
@@ -16,6 +21,7 @@ import type {
 
 export const api = Router();
 api.use(account);
+api.use(push);
 
 async function loadCharacterData(id: string): Promise<CharacterData | null> {
   const row = await one('SELECT data FROM characters WHERE id = ?', id);
@@ -62,18 +68,6 @@ async function campaignView(campaignId: string, viewer: MemberRow): Promise<Camp
   };
 }
 
-function cleanDetails(input: unknown): CampaignDetails {
-  const d = isObj(input) ? input : {};
-  return {
-    setting: str(d.setting, 120),
-    adventure: str(d.adventure, 120),
-    startDate: str(d.startDate, 30),
-    nextSession: str(d.nextSession, 30),
-    usualTime: str(d.usualTime, 80),
-    description: str(d.description, 2000),
-    theme: str(d.theme, 20),
-  };
-}
 
 api.get(
   '/campaigns',
@@ -248,7 +242,7 @@ api.put(
 
 // ---------- records (sessions, quests, NPCs, locations, loot, plot threads) ----------
 
-const KINDS: RecordKind[] = ['session', 'quest', 'npc', 'location', 'loot', 'thread'];
+const KINDS: RecordKind[] = ['session', 'quest', 'npc', 'location', 'loot', 'thread', 'encounter', 'rumor'];
 const DM_ONLY_FIELDS: Record<RecordKind, string[]> = {
   session: ['dmNotes'],
   quest: ['dmNotes'],
@@ -256,38 +250,30 @@ const DM_ONLY_FIELDS: Record<RecordKind, string[]> = {
   location: ['secrets'],
   loot: ['dmNotes'],
   thread: [],
+  encounter: [],
+  rumor: ['truth'],
 };
 
-function recordFor(row: any, role: Role): CampaignRecord | null {
+function recordFor(row: any, role: Role, viewerId?: string): CampaignRecord | null {
   const kind = row.kind as RecordKind;
   const data = parseJson<Record<string, any>>(row.data, {});
   if (role !== 'dm') {
-    if (kind === 'thread') return null;
+    if (kind === 'thread' || kind === 'encounter') return null;
     if (data.revealed === false) return null;
-    for (const f of DM_ONLY_FIELDS[kind]) delete data[f];
+    for (const f of DM_ONLY_FIELDS[kind]) if (!(kind === 'rumor' && f === 'truth' && data.truthRevealed)) delete data[f];
+    // Anonymous gossip stays anonymous.
+    if (kind === 'rumor' && data.anonymous && data.authorId !== viewerId) delete data.authorId;
   }
   return { id: row.id, kind, data, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
-function cleanRecordData(input: unknown) {
-  if (!isObj(input)) fail(400, 'Invalid record.');
-  if (jsonSize(input) > 50_000) fail(413, 'That entry is too long.');
-  const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(input as object)) {
-    if (!/^[a-zA-Z0-9_]{1,40}$/.test(k)) continue;
-    if (typeof v === 'string') out[k] = v.slice(0, 10_000);
-    else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
-    else if (typeof v === 'boolean' || v === null) out[k] = v;
-  }
-  return out;
-}
 
 api.get(
   '/campaigns/:id/records',
   h(async (req) => {
     const m = await requireMember(req);
     const rows = await all('SELECT * FROM records WHERE campaign_id = ? ORDER BY created_at', m.campaign_id);
-    return rows.map((r) => recordFor(r, m.role)).filter(Boolean);
+    return rows.map((r) => recordFor(r, m.role, m.user_id)).filter(Boolean);
   }),
 );
 
@@ -299,10 +285,23 @@ async function notifyRecords(campaignId: string, kind: RecordKind) {
 api.post(
   '/campaigns/:id/records',
   h(async (req) => {
-    const m = await requireDm(req);
+    const m = await requireMember(req);
     const kind = req.body?.kind as RecordKind;
     if (!KINDS.includes(kind)) fail(400, 'Unknown record type.');
+    if (m.role !== 'dm' && kind !== 'rumor') fail(403, 'Only the Dungeon Master can do that.');
     const data = cleanRecordData(req.body?.data);
+    if (kind === 'rumor') {
+      if (!str(data.text, 2000)) fail(400, 'Write the rumour first.');
+      if (m.role !== 'dm') {
+        if (!rateLimit(`rumor:${m.user_id}`, 20, 60_000)) fail(429, 'That is a lot of gossip! Try again in a minute.');
+        delete data.truth;
+        delete data.truthRevealed;
+        delete data.revealed;
+      }
+      const me = await one('SELECT display_name FROM users WHERE id = ?', m.user_id);
+      data.authorId = m.user_id;
+      data.authorName = data.anonymous ? '' : (str(data.authorName, 60) || me?.display_name || '');
+    }
     const count = await one('SELECT COUNT(*)::int AS n FROM records WHERE campaign_id = ?', m.campaign_id);
     if (count.n >= 5000) fail(400, 'This campaign has reached the limit of 5000 entries.');
     const id = newId();
@@ -310,30 +309,40 @@ api.post(
     await run('INSERT INTO records (id, campaign_id, kind, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
       id, m.campaign_id, kind, JSON.stringify(data), ts, ts);
     await notifyRecords(m.campaign_id, kind);
-    return { id, kind, data, createdAt: ts, updatedAt: ts } satisfies CampaignRecord;
+    if (kind === 'rumor' && m.role !== 'dm') emitTo(rooms.dm(m.campaign_id), 'rumor:new', { campaignId: m.campaign_id });
+    return recordFor({ id, kind, data: JSON.stringify(data), created_at: ts, updated_at: ts }, m.role, m.user_id);
   }),
 );
 
 api.patch(
   '/campaigns/:id/records/:rid',
   h(async (req) => {
-    const m = await requireDm(req);
+    const m = await requireMember(req);
     const row = await one('SELECT * FROM records WHERE id = ? AND campaign_id = ?', String(req.params.rid), m.campaign_id);
     if (!row) fail(404, 'Entry not found.');
-    const data = { ...parseJson<Record<string, any>>(row.data, {}), ...cleanRecordData(req.body?.data) };
+    const prev = parseJson<Record<string, any>>(row.data, {});
+    let patch = cleanRecordData(req.body?.data);
+    if (m.role !== 'dm') {
+      if (row.kind !== 'rumor' || prev.authorId !== m.user_id) fail(403, 'Only the Dungeon Master can do that.');
+      patch = { text: patch.text, source: patch.source };
+      for (const k of Object.keys(patch)) if (patch[k] === undefined) delete patch[k];
+    }
+    if (row.kind === 'rumor') delete patch.authorId;
+    const data = { ...prev, ...patch };
     const ts = now();
     await run('UPDATE records SET data = ?, updated_at = ? WHERE id = ?', JSON.stringify(data), ts, row.id);
     await notifyRecords(m.campaign_id, row.kind);
-    return { id: row.id, kind: row.kind, data, createdAt: row.created_at, updatedAt: ts } satisfies CampaignRecord;
+    return recordFor({ ...row, data: JSON.stringify(data), updated_at: ts }, m.role, m.user_id);
   }),
 );
 
 api.delete(
   '/campaigns/:id/records/:rid',
   h(async (req) => {
-    const m = await requireDm(req);
-    const row = await one('SELECT kind FROM records WHERE id = ? AND campaign_id = ?', String(req.params.rid), m.campaign_id);
+    const m = await requireMember(req);
+    const row = await one('SELECT kind, data FROM records WHERE id = ? AND campaign_id = ?', String(req.params.rid), m.campaign_id);
     if (!row) fail(404, 'Entry not found.');
+    if (m.role !== 'dm' && (row.kind !== 'rumor' || parseJson<any>(row.data, {}).authorId !== m.user_id)) fail(403, 'Only the Dungeon Master can do that.');
     await run('DELETE FROM records WHERE id = ?', String(req.params.rid));
     await notifyRecords(m.campaign_id, row.kind);
   }),
@@ -346,10 +355,14 @@ api.get(
   h(async (req) => {
     const m = await requireMember(req);
     const rows = await all(
-      `SELECT f.*, u.display_name FROM feed f LEFT JOIN users u ON u.id = f.user_id
-       WHERE f.campaign_id = ? AND (f.visibility = 'all' OR ? = 'dm' OR f.user_id = ?)
-       ORDER BY f.id DESC LIMIT 80`,
-      m.campaign_id, m.role, m.user_id,
+      `SELECT f.*, u.display_name, t.display_name AS to_name FROM feed f
+         LEFT JOIN users u ON u.id = f.user_id LEFT JOIN users t ON t.id = f.to_user
+       WHERE f.campaign_id = ? AND (
+         f.visibility = 'all'
+         OR (f.visibility = 'dm' AND (? = 'dm' OR f.user_id = ?))
+         OR (f.visibility = 'whisper' AND (f.user_id = ? OR f.to_user = ?)))
+       ORDER BY f.id DESC LIMIT 100`,
+      m.campaign_id, m.role, m.user_id, m.user_id, m.user_id,
     );
     return rows.reverse().map(
       (r): FeedItem => ({
@@ -359,6 +372,8 @@ api.get(
         userName: r.display_name ?? 'Someone',
         type: r.type,
         visibility: r.visibility,
+        toUserId: r.to_user ?? null,
+        toName: r.to_name ?? null,
         data: parseJson(r.data, {}),
         createdAt: r.created_at,
       }),
@@ -393,7 +408,18 @@ api.post(
     if (!rateLimit(`chat:${m.user_id}`, 60, 60_000)) fail(429, 'Slow down a little!');
     const text = str(req.body?.text, 1000);
     if (!text) fail(400, 'Message is empty.');
-    return addFeed(m.campaign_id, m.user_id, 'chat', { text, characterName: str(req.body?.characterName, 60) }, req.body?.private ? 'dm' : 'all');
+    const characterName = str(req.body?.characterName, 60);
+    const to = str(req.body?.to, 40);
+    if (to) {
+      // Whispers: the DM can whisper to any player; players can whisper to the DM.
+      const target = await membership(m.campaign_id, to);
+      if (!target || to === m.user_id) fail(400, 'That person is not in this campaign.');
+      if (m.role !== 'dm' && target!.role !== 'dm') fail(403, 'Players can only whisper to the DM.');
+      const item = await addFeed(m.campaign_id, m.user_id, 'chat', { text, characterName }, 'whisper', to);
+      void pushTo([to], { title: `🤫 Whisper from ${m.role === 'dm' ? 'the DM' : characterName || item.userName}`, body: text.slice(0, 140), url: `/c/${m.campaign_id}`, tag: `whisper-${m.campaign_id}` });
+      return item;
+    }
+    return addFeed(m.campaign_id, m.user_id, 'chat', { text, characterName }, req.body?.private ? 'dm' : 'all');
   }),
 );
 
@@ -421,7 +447,7 @@ async function enrich(state: CombatState): Promise<CombatState> {
     combatants: state.combatants.map((c) => {
       const d = c.characterId ? byId.get(c.characterId) : undefined;
       if (!d) return c;
-      return { ...c, name: d.name || c.name, hp: d.hp, maxHp: d.maxHp, tempHp: d.tempHp, ac: d.ac, conditions: d.conditions, color: d.color, icon: d.icon, initBonus: initiativeOf(d) };
+      return { ...c, name: d.name || c.name, hp: d.hp, maxHp: d.maxHp, tempHp: d.tempHp, ac: d.ac, conditions: d.conditions, color: d.color, icon: d.icon, portrait: d.portrait || undefined, initBonus: initiativeOf(d) };
     }),
   };
 }
@@ -478,6 +504,8 @@ function cleanCombatant(c: any): Combatant {
     notes: str(c?.notes, 500),
     color: str(c?.color, 20) || undefined,
     icon: str(c?.icon, 8) || undefined,
+    monsterId: c?.monsterId ? str(c.monsterId, 60) : undefined,
+    size: num(c?.size) ? Math.max(1, Math.min(4, num(c.size)!)) : undefined,
   };
 }
 
@@ -500,9 +528,21 @@ api.put(
     if (state.active && !prev.active) await addFeed(m.campaign_id, m.user_id, 'system', { text: '⚔️ Roll for initiative! Combat has begun.' });
     if (!state.active && prev.active) await addFeed(m.campaign_id, m.user_id, 'system', { text: `🕊️ Combat ended after ${prev.round} round${prev.round === 1 ? '' : 's'}.` });
     await broadcastCombat(m.campaign_id);
+    if (state.active && state.currentId && state.currentId !== prev.currentId) void notifyTurn(m.campaign_id, state);
     return enrich(state);
   }),
 );
+
+/** Push "It's your turn!" to the player whose character is up. */
+async function notifyTurn(campaignId: string, state: CombatState) {
+  const c = state.combatants.find((x) => x.id === state.currentId);
+  if (!c?.characterId) return;
+  const row = await one('SELECT owner_id, data FROM characters WHERE id = ?', c.characterId);
+  if (!row) return;
+  const camp = await one('SELECT name FROM campaigns WHERE id = ?', campaignId);
+  const name = parseJson<any>(row.data, {}).name || c.name;
+  await pushTo([row.owner_id], { title: "⚔️ It's your turn!", body: `${name} is up in round ${state.round} of ${camp?.name ?? 'the fight'}.`, url: `/c/${campaignId}/combat`, tag: `turn-${campaignId}` });
+}
 
 // Players roll their own initiative, which is placed in the tracker.
 api.post(
@@ -535,6 +575,10 @@ api.post(
 // ---------- battle maps ----------
 
 api.use(maps);
+api.use(schedule);
+api.use(backup);
+api.use(ai);
+api.use(handouts);
 
 // ---------- characters ----------
 
@@ -602,7 +646,22 @@ function validateCharacterPatch(input: unknown): Partial<CharacterData> {
   }
   if (typeof out.level === 'number') out.level = Math.max(1, Math.min(20, Math.round(out.level)));
   if (typeof out.name === 'string') out.name = out.name.slice(0, 60);
+  if ('portrait' in out && typeof out.portrait !== 'string') out.portrait = '';
   return out;
+}
+
+/** A portrait must be an uploaded portrait image. */
+async function checkPortrait(patch: Partial<CharacterData>) {
+  if (!patch.portrait) return;
+  const img = await one(`SELECT 1 FROM images WHERE id = ? AND kind = 'portrait'`, String(patch.portrait).slice(0, 40));
+  if (!img) fail(400, 'That portrait was not found. Try uploading it again.');
+}
+
+/** Delete a portrait image once no character uses it. */
+async function dropPortrait(imageId: string | undefined) {
+  if (!imageId) return;
+  const used = await one(`SELECT 1 FROM characters WHERE (data::json)->>'portrait' = ? LIMIT 1`, imageId);
+  if (!used) await run(`DELETE FROM images WHERE id = ? AND kind = 'portrait'`, imageId);
 }
 
 api.get(
@@ -618,6 +677,7 @@ api.post(
   h(async (req) => {
     const data = normalizeCharacter(validateCharacterPatch(req.body?.data));
     if (!data.name.trim()) fail(400, 'Your character needs a name.');
+    await checkPortrait(data);
     const count = await one('SELECT COUNT(*)::int AS n FROM characters WHERE owner_id = ?', req.user!.id);
     if (count.n >= 50) fail(400, 'You have reached the limit of 50 characters.');
     const id = newId();
@@ -651,13 +711,19 @@ api.patch(
     const { row, canEdit } = await characterAccess(String(req.params.cid), req.user!.id);
     if (!canEdit) fail(403, "You can't edit this character.");
     const patch = validateCharacterPatch(req.body?.data);
+    await checkPortrait(patch);
     const ts = now();
+    let oldPortrait: string | undefined;
     const data = await tx(async () => {
       const cur = await one('SELECT data FROM characters WHERE id = ? FOR UPDATE', row.id);
-      const merged = normalizeCharacter({ ...parseJson(cur?.data, {}), ...patch });
+      const prev = parseJson<Partial<CharacterData>>(cur?.data, {});
+      oldPortrait = prev.portrait;
+      const merged = normalizeCharacter({ ...prev, ...patch });
+      if (!merged.portrait) delete merged.portrait;
       await run('UPDATE characters SET data = ?, updated_at = ? WHERE id = ?', JSON.stringify(merged), ts, row.id);
       return merged;
     });
+    if (oldPortrait && oldPortrait !== data.portrait) await dropPortrait(oldPortrait);
     await notifyCharacter(row.id, row.owner_id);
     return characterView({ ...row, data: JSON.stringify(data), updated_at: ts }, true);
   }),
@@ -701,6 +767,7 @@ api.delete(
     if (!row || row.owner_id !== req.user!.id) fail(404, 'Character not found.');
     const camp = await characterCampaign(row.id);
     await run('DELETE FROM characters WHERE id = ?', row.id);
+    await dropPortrait(parseJson<any>(row.data, {}).portrait);
     if (camp) emitTo(rooms.all(camp.campaign_id), 'members:changed', { campaignId: camp.campaign_id });
   }),
 );

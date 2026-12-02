@@ -46,7 +46,10 @@ export const THREAD_STATUS = ['Open', 'Developing', 'Resolved', 'Dropped'];
 export const LOOT_TYPES = ['Gold', 'Weapon', 'Armor', 'Magic item', 'Potion', 'Scroll', 'Gem/Art', 'Gear', 'Other'];
 export const LOOT_STATUS = ['Held', 'Sold', 'Spent', 'Lost', 'Given away'];
 
-export const CONFIGS: Record<RecordKind, KindConfig> = {
+/** Record kinds shown on the generic list pages. */
+export type ListKind = Exclude<RecordKind, 'encounter' | 'rumor'>;
+
+export const CONFIGS: Record<ListKind, KindConfig> = {
   session: {
     kind: 'session', path: 'sessions', title: 'Session log', playerTitle: 'Journal', singular: 'session', icon: ScrollText,
     description: 'One entry per session. The newest one drives "Where we are now" on the dashboard.',
@@ -63,6 +66,7 @@ export const CONFIGS: Record<RecordKind, KindConfig> = {
       { key: 'npcsMet', label: 'NPCs met', type: 'text' },
       { key: 'loot', label: 'Loot gained', type: 'text' },
       { key: 'cliffhanger', label: 'Cliffhanger / next hook', type: 'textarea', wide: true },
+      { key: 'recap', label: 'Recap (read aloud)', type: 'textarea', wide: true },
       { key: 'absent', label: 'Players absent', type: 'text', dmOnly: true },
       { key: 'dmNotes', label: 'DM notes for next time', type: 'textarea', dmOnly: true, wide: true },
     ],

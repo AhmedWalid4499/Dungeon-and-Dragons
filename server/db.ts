@@ -225,6 +225,73 @@ CREATE TABLE IF NOT EXISTS images (
   created_at TEXT NOT NULL DEFAULT ${TS}
 );
 CREATE INDEX IF NOT EXISTS images_campaign ON images (campaign_id);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tz TEXT;
+
+CREATE TABLE IF NOT EXISTS schedule_options (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  starts_at BIGINT NOT NULL,
+  duration_min INTEGER NOT NULL DEFAULT 240,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'proposed',
+  reminder_sent BOOLEAN NOT NULL DEFAULT false,
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS schedule_campaign ON schedule_options (campaign_id, starts_at);
+
+CREATE TABLE IF NOT EXISTS rsvps (
+  option_id TEXT NOT NULL REFERENCES schedule_options(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answer TEXT NOT NULL CHECK (answer IN ('yes','no','maybe')),
+  updated_at TEXT NOT NULL DEFAULT ${TS},
+  PRIMARY KEY (option_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  keys TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs (user_id);
+
+ALTER TABLE feed ADD COLUMN IF NOT EXISTS to_user TEXT;
+ALTER TABLE images ALTER COLUMN campaign_id DROP NOT NULL;
+ALTER TABLE images ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'map';
+ALTER TABLE images ADD COLUMN IF NOT EXISTS owner_id TEXT;
+CREATE INDEX IF NOT EXISTS images_owner ON images (owner_id);
+
+CREATE TABLE IF NOT EXISTS handouts (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  image_id TEXT,
+  shared_with TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS handouts_campaign ON handouts (campaign_id);
+
+CREATE TABLE IF NOT EXISTS error_log (
+  fingerprint TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  message TEXT NOT NULL,
+  stack TEXT NOT NULL DEFAULT '',
+  path TEXT NOT NULL DEFAULT '',
+  user_id TEXT,
+  count INTEGER NOT NULL DEFAULT 1,
+  first_seen BIGINT NOT NULL,
+  last_seen BIGINT NOT NULL,
+  alerted_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS error_log_seen ON error_log (last_seen);
 `;
 
 export async function initDb() {

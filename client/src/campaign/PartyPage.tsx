@@ -50,7 +50,7 @@ function MemberCard({ m, isDm, online, base }: { m: Member; isDm: boolean; onlin
   return (
     <div className={cx('card h-full p-5', m.dmNotes?.status === 'Dead' && 'opacity-70 grayscale')}>
       <div className="flex items-start gap-4">
-        {c ? <Token color={c.color} icon={c.icon} size={56} /> : <div className="grid h-14 w-14 place-items-center rounded-full border border-dashed border-line-strong text-faint">?</div>}
+        {c ? <Token color={c.color} icon={c.icon} portrait={c.portrait} name={c.name} size={56} /> : <div className="grid h-14 w-14 place-items-center rounded-full border border-dashed border-line-strong text-faint">?</div>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-lg font-semibold">{c?.name ?? 'No character yet'}</h3>

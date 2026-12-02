@@ -3,15 +3,17 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  ChevronLeft, ChevronRight, Dices, Eye, EyeOff, Flag, HeartCrack, Heart, Plus, Shield, Skull, Swords, Trash2, UserPlus, X, Zap,
+  BookOpen, ChevronLeft, ChevronRight, Dices, Eye, EyeOff, Flag, Grid3x3, HeartCrack, Heart, Plus, Shield, Skull, Swords, Trash2, UserPlus, X, Zap,
 } from 'lucide-react';
 import { CONDITION_NAMES, fmtMod } from '@shared/rules';
 import { average, roll as localRoll } from '@shared/dice';
-import type { CombatState, Combatant } from '@shared/types';
+import type { CombatState, Combatant, SrdMonster } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { keys, useCombat } from '../lib/queries';
 import { uid } from '../lib/format';
-import { Badge, Button, Empty, HpBar, Input, PageHeader, Select, Token, confirmDialog, cx } from '../components/ui';
+import { Badge, Button, Drawer, Empty, HpBar, Input, Modal, NumberStepper, PageHeader, Select, Toggle, Token, confirmDialog, cx } from '../components/ui';
+import { useRoll } from '../components/dice';
+import { MonsterBrowser, MonsterStatBlock, monsterCombatants, useMonsterIndex, useMonsters } from '../components/monsters';
 import { useCampaignCtx } from './context';
 
 export function sortCombatants(list: Combatant[]) {
@@ -51,6 +53,8 @@ function DmCombat() {
   const save = useCombatSave(campaign.id);
   const qc = useQueryClient();
   const sorted = useMemo(() => sortCombatants(state?.combatants ?? []), [state]);
+  const [statFor, setStatFor] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
 
   if (!state) return null;
   const set = (patch: Partial<CombatState>) => save.mutate({ ...state, ...patch });
@@ -132,7 +136,21 @@ function DmCombat() {
     } else updateC(c.id, { conditions });
   }
 
+  async function placeOnMap() {
+    setPlacing(true);
+    try {
+      const r = await api.post<{ placed: number }>(`/campaigns/${campaign.id}/maps/${campaign.activeMapId}/sync-combat`, {});
+      qc.invalidateQueries({ queryKey: keys.maps(campaign.id) });
+      toast.success(r.placed ? `Placed ${r.placed} token${r.placed === 1 ? '' : 's'} on the map` : 'Everyone is already on the map');
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setPlacing(false);
+    }
+  }
+
   const current = sorted.find((c) => c.id === state.currentId);
+  const statC = state.combatants.find((c) => c.id === statFor);
 
   return (
     <div>
@@ -144,6 +162,7 @@ function DmCombat() {
           <>
             {partyChars.length > 0 && <Button onClick={addParty}><UserPlus className="h-4 w-4" />Add party ({partyChars.length})</Button>}
             {state.combatants.some((c) => c.side !== 'party' && c.initiative == null) && <Button onClick={rollNpcs}><Dices className="h-4 w-4" />Roll for NPCs</Button>}
+            {campaign.activeMapId && state.combatants.length > 0 && <Button onClick={placeOnMap} loading={placing} title="Add a token for every combatant to the battle map the players can see"><Grid3x3 className="h-4 w-4" />Put on map</Button>}
             {state.active ? (
               <Button variant="danger" onClick={end}><Flag className="h-4 w-4" />End combat</Button>
             ) : (
@@ -183,20 +202,25 @@ function DmCombat() {
                 onConditions={(list) => setConditions(c, list)}
                 onRemove={() => set({ combatants: state.combatants.filter((x) => x.id !== c.id), currentId: state.currentId === c.id ? null : state.currentId })}
                 onMakeCurrent={() => set({ currentId: c.id })}
+                onStats={c.monsterId ? () => setStatFor(c.id) : undefined}
               />
             ))}
           </AnimatePresence>
         </motion.div>
       )}
 
-      <AddCombatant onAdd={(list) => set({ combatants: [...state.combatants, ...list] })} />
+      <AddCombatant existing={state.combatants} onAdd={(list) => {
+        if (state.combatants.length + list.length > 60) return toast.error('The tracker holds up to 60 combatants.');
+        set({ combatants: [...state.combatants, ...list] });
+      }} />
+      <StatDrawer c={statC} onClose={() => setStatFor(null)} />
     </div>
   );
 }
 
-function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurrent }: {
+function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurrent, onStats }: {
   c: Combatant; active: boolean; onChange: (p: Partial<Combatant>) => void; onHp: (n: number, t: 'damage' | 'heal') => void;
-  onConditions: (l: string[]) => void; onRemove: () => void; onMakeCurrent: () => void;
+  onConditions: (l: string[]) => void; onRemove: () => void; onMakeCurrent: () => void; onStats?: () => void;
 }) {
   const [amt, setAmt] = useState('');
   const [init, setInit] = useState(c.initiative?.toString() ?? '');
@@ -223,7 +247,7 @@ function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurren
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           className="h-11 w-12 shrink-0 rounded-xl border border-line bg-surface-2 text-center text-lg font-bold tabular-nums outline-none focus:border-gold/60" title="Initiative" placeholder="–" aria-label={`Initiative for ${c.name}`} />
         <button onClick={onMakeCurrent} className="cursor-pointer" title="Make this the current turn">
-          <Token color={c.color ?? (c.side === 'enemy' ? '#ef4444' : c.side === 'ally' ? '#10b981' : '#3b82f6')} icon={down ? '💀' : c.icon} name={c.name} size={40} />
+          <Token color={c.color ?? (c.side === 'enemy' ? '#ef4444' : c.side === 'ally' ? '#10b981' : '#3b82f6')} icon={down ? '💀' : c.icon} portrait={down ? undefined : c.portrait} name={c.name} size={40} />
         </button>
         <div className="min-w-[140px] flex-1">
           <div className="flex items-center gap-2">
@@ -236,6 +260,7 @@ function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurren
         <div className="flex items-center gap-1.5">
           <input value={amt} inputMode="numeric" onChange={(e) => setAmt(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && hit('damage')}
             placeholder="HP" className="h-9 w-14 rounded-lg border border-line bg-surface-2 text-center text-sm outline-none focus:border-gold/60" aria-label={`HP change for ${c.name}`} />
+          {onStats && <Button size="icon-sm" variant="ghost" onClick={onStats} title="Stat block & attacks" aria-label={`Stat block for ${c.name}`}><BookOpen className="h-4 w-4" /></Button>}
           <Button size="icon-sm" variant="danger" onClick={() => hit('damage')} title="Damage"><HeartCrack className="h-4 w-4" /></Button>
           <Button size="icon-sm" className="border border-ok/30 bg-ok/15 text-ok hover:bg-ok/25" onClick={() => hit('heal')} title="Heal"><Heart className="h-4 w-4" /></Button>
           {c.side !== 'party' && (
@@ -262,12 +287,43 @@ function DmRow({ c, active, onChange, onHp, onConditions, onRemove, onMakeCurren
   );
 }
 
-function AddCombatant({ onAdd }: { onAdd: (list: Combatant[]) => void }) {
+function StatDrawer({ c, onClose }: { c?: Combatant; onClose: () => void }) {
+  const index = useMonsterIndex();
+  const roll = useRoll();
+  const [secret, setSecret] = useState(true);
+  const m = c?.monsterId ? index.get(c.monsterId) : undefined;
+  return (
+    <Drawer open={!!c} onClose={onClose} title={c?.name ?? ''}
+      footer={<Toggle size="sm" checked={secret} onChange={setSecret} label={<span className="text-xs text-muted">Roll in secret (only you see it)</span>} />}>
+      {m ? <MonsterStatBlock m={m} name={c!.name} onRoll={(expr, label) => roll(expr, { label, private: secret })} /> : <p className="text-muted">Loading stat block…</p>}
+    </Drawer>
+  );
+}
+
+function AddCombatant({ onAdd, existing }: { onAdd: (list: Combatant[]) => void; existing: Combatant[] }) {
   const [f, setF] = useState({ name: '', count: '1', initBonus: '', hp: '', ac: '', side: 'enemy' as Combatant['side'], rollHp: false, rollInit: true });
+  const [picker, setPicker] = useState(false);
+  const [pickQty, setPickQty] = useState(1);
+  const { data: monsters } = useMonsters();
+  const byName = useMemo(() => new Map((monsters ?? []).map((m) => [m.name.toLowerCase(), m])), [monsters]);
+  const match = byName.get(f.name.trim().toLowerCase());
+
+  function addMonster(m: SrdMonster, qty: number) {
+    const side = f.side === 'party' ? 'enemy' : f.side;
+    onAdd(monsterCombatants(m, qty, { rollHp: f.rollHp, rollInit: f.rollInit, existing, side }));
+    toast.success(`Added ${qty > 1 ? `${qty} × ` : ''}${m.name}`);
+  }
+
   function add(e: React.FormEvent) {
     e.preventDefault();
     if (!f.name.trim()) return;
     const n = Math.max(1, Math.min(20, Number(f.count) || 1));
+    // A name from the monster list with no stats typed in fills everything from the stat block.
+    if (match && !f.hp && !f.ac && !f.initBonus) {
+      addMonster(match, n);
+      setF({ ...f, name: '', count: '1' });
+      return;
+    }
     const bonus = Number(f.initBonus) || 0;
     const colors = { enemy: '#ef4444', ally: '#10b981', party: '#3b82f6' };
     const list: Combatant[] = Array.from({ length: n }, (_, i) => {
@@ -284,22 +340,31 @@ function AddCombatant({ onAdd }: { onAdd: (list: Combatant[]) => void }) {
   }
   return (
     <form onSubmit={add} className="card mt-5 p-4">
-      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted"><Plus className="h-4 w-4 text-gold" />Add combatants</h3>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted"><Plus className="h-4 w-4 text-gold" />Add combatants</h3>
+        <Button type="button" size="sm" variant="subtle" onClick={() => setPicker(true)}><Skull className="h-4 w-4" />From monster list</Button>
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-[2fr_70px_90px_1fr_70px_110px_auto]">
-        <Input placeholder="Name (e.g. Goblin)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="col-span-2 sm:col-span-4 lg:col-span-1" />
+        <Input placeholder="Name (e.g. Goblin Warrior)" list="srd-monster-names" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="col-span-2 sm:col-span-4 lg:col-span-1" aria-label="Combatant name" />
+        <datalist id="srd-monster-names">{(monsters ?? []).map((m) => <option key={m.id} value={m.name} />)}</datalist>
         <Input placeholder="Qty" type="number" min={1} max={20} value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} title="How many" />
-        <Input placeholder="Init +" value={f.initBonus} onChange={(e) => setF({ ...f, initBonus: e.target.value })} title="Initiative bonus" />
-        <Input placeholder="HP (7 or 2d6)" value={f.hp} onChange={(e) => setF({ ...f, hp: e.target.value })} title="Hit points: a number or a dice expression" />
-        <Input placeholder="AC" value={f.ac} onChange={(e) => setF({ ...f, ac: e.target.value.replace(/\D/g, '') })} />
+        <Input placeholder={match ? `Init ${fmtMod(Math.floor((match.abilities.dex - 10) / 2))}` : 'Init +'} value={f.initBonus} onChange={(e) => setF({ ...f, initBonus: e.target.value })} title="Initiative bonus" />
+        <Input placeholder={match ? `HP ${match.hp}` : 'HP (7 or 2d6)'} value={f.hp} onChange={(e) => setF({ ...f, hp: e.target.value })} title="Hit points: a number or a dice expression" />
+        <Input placeholder={match ? `AC ${match.ac}` : 'AC'} value={f.ac} onChange={(e) => setF({ ...f, ac: e.target.value.replace(/\D/g, '') })} />
         <Select value={f.side} onChange={(e) => setF({ ...f, side: e.target.value as Combatant['side'] })}>
           <option value="enemy">Enemy</option><option value="ally">Ally</option><option value="party">Party</option>
         </Select>
         <Button type="submit" variant="primary" className="justify-center"><Plus className="h-4 w-4" />Add</Button>
       </div>
+      {match && !f.hp && !f.ac && !f.initBonus && <p className="mt-2 text-xs text-gold/90">✨ {match.name} is in the monster list: HP, AC, initiative and attacks will be filled in for you.</p>}
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
         <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollInit} onChange={(e) => setF({ ...f, rollInit: e.target.checked })} className="accent-[#e9b44c]" />Roll initiative now</label>
         <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollHp} onChange={(e) => setF({ ...f, rollHp: e.target.checked })} className="accent-[#e9b44c]" />Roll HP dice (otherwise average)</label>
       </div>
+      <Modal open={picker} onClose={() => setPicker(false)} title="Add from the monster list" width="max-w-3xl">
+        <div className="mb-3 flex items-center gap-2 text-sm text-muted">How many each time: <NumberStepper value={pickQty} min={1} max={20} onChange={setPickQty} /></div>
+        <MonsterBrowser addLabel={`Add ×${pickQty}`} onAdd={(m) => addMonster(m, pickQty)} />
+      </Modal>
     </form>
   );
 }
@@ -355,7 +420,7 @@ function PlayerCombat() {
               <motion.div key={c.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 40, delay: i * 0.02 }}
                 className={cx('card flex items-center gap-4 p-3', active && 'border-gold/60 bg-gold/[0.07] shadow-[0_0_0_1px_rgba(233,180,76,0.35)]', down && 'opacity-55', isMe && !active && 'border-info/30')}>
                 <div className="w-10 text-center text-xl font-bold tabular-nums text-muted">{c.initiative ?? '–'}</div>
-                <Token color={c.color ?? (c.side === 'enemy' ? '#ef4444' : '#3b82f6')} icon={down ? '💀' : c.icon} name={c.name} size={40} />
+                <Token color={c.color ?? (c.side === 'enemy' ? '#ef4444' : '#3b82f6')} icon={down ? '💀' : c.icon} portrait={down ? undefined : c.portrait} name={c.name} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className={cx('truncate font-semibold', down && 'line-through')}>{c.name}</span>

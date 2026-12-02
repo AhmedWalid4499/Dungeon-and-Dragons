@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { all, newId, now, one, parseJson, run, tx } from './db';
 import { emitTo, rooms } from './realtime';
 import { fail, h, isObj, membership, requireDm, requireMember, str, type MemberRow } from './http';
-import type { BattleMap, CombatState, GeneratedMapStyle, MapBackground, MapToken } from '../shared/types';
+import type { BattleMap, CombatSide, CombatState, GeneratedMapStyle, MapBackground, MapToken } from '../shared/types';
 
 export const maps = Router();
 
@@ -10,7 +10,7 @@ const MAX_MAPS = 40;
 const MAX_TOKENS = 300;
 const MAX_CELLS = 120;
 const MAX_IMAGE = 15 * 1024 * 1024;
-const MAX_IMAGES_TOTAL = 150 * 1024 * 1024;
+export const MAX_IMAGES_TOTAL = 150 * 1024 * 1024;
 const STYLES: GeneratedMapStyle[] = ['dungeon', 'cavern', 'forest', 'tavern'];
 
 type MapData = Omit<BattleMap, 'id' | 'name' | 'isActive' | 'createdAt' | 'updatedAt'>;
@@ -301,11 +301,31 @@ maps.post(
     const charData = new Map(charRows.map((r) => [r.id, parseJson<any>(r.data, {})]));
     let placed = 0;
     await mutate(m.campaign_id, mid, (d) => {
-      const occupied = new Set(d.tokens.map((t) => `${t.x},${t.y}`));
+      const occupied = new Set<string>();
+      const mark = (x: number, y: number, size: number) => {
+        for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) occupied.add(`${x + i},${y + j}`);
+      };
+      const free = (x: number, y: number, size: number) => {
+        if (x < 0 || y < 0 || x + size > d.cols || y + size > d.rows) return false;
+        for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) if (occupied.has(`${x + i},${y + j}`)) return false;
+        return true;
+      };
+      for (const t of d.tokens) mark(t.x, t.y, t.size || 1);
       const has = (c: (typeof combat.combatants)[number]) =>
         d.tokens.some((t) => t.combatantId === c.id || (c.characterId && t.characterId === c.characterId));
-      // Party starts on the left edge, enemies on the right.
-      const spots = { party: { x: 1, y: 1 }, ally: { x: 1, y: Math.floor(d.rows / 2) }, enemy: { x: d.cols - 2, y: 1 } };
+      // Party starts on the left edge, enemies on the right; fill columns inwards.
+      const findSpot = (side: CombatSide, size: number) => {
+        const cols = Array.from({ length: d.cols }, (_, i) => (side === 'enemy' ? d.cols - 1 - i : i));
+        const startY = side === 'ally' ? Math.floor(d.rows / 2) : 1;
+        for (const x0 of cols) {
+          const x = side === 'enemy' ? x0 - size + 1 : x0;
+          for (let k = 0; k < d.rows; k++) {
+            const y = (startY + k) % d.rows;
+            if (free(x, y, size)) return { x, y };
+          }
+        }
+        return { x: 0, y: 0 };
+      };
       for (const c of combat.combatants) {
         if (has(c)) {
           // Link existing character tokens to their combatant.
@@ -314,20 +334,16 @@ maps.post(
           continue;
         }
         if (d.tokens.length >= MAX_TOKENS) break;
-        const spot = spots[c.side];
-        while (occupied.has(`${spot.x},${spot.y}`) && spot.y < d.rows - 1) spot.y++;
-        if (spot.y >= d.rows - 1) {
-          spot.y = 1;
-          spot.x += c.side === 'enemy' ? -1 : 1;
-        }
-        occupied.add(`${spot.x},${spot.y}`);
+        const size = Math.max(1, Math.min(4, c.size ?? 1));
+        const spot = findSpot(c.side, size);
+        mark(spot.x, spot.y, size);
         const ch = c.characterId ? charData.get(c.characterId) : undefined;
         d.tokens.push({
           id: newId(),
           name: ch?.name || c.name,
           x: spot.x,
           y: spot.y,
-          size: 1,
+          size,
           color: ch?.color || c.color || (c.side === 'enemy' ? '#c2410c' : c.side === 'ally' ? '#0ea5e9' : '#d4a23a'),
           icon: ch?.icon || c.icon,
           characterId: c.characterId,
@@ -345,7 +361,7 @@ maps.post(
 
 // ---------- uploaded images (map backgrounds) ----------
 
-function sniffImage(buf: Buffer): string | null {
+export function sniffImage(buf: Buffer): string | null {
   if (buf.length < 12) return null;
   if (buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return 'image/png';
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
@@ -359,21 +375,53 @@ maps.post(
   express.raw({ type: () => true, limit: MAX_IMAGE }),
   h(async (req) => {
     const m = await requireDm(req);
+    const kind = req.query.kind === 'handout' ? 'handout' : 'map';
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const mime = sniffImage(buf);
     if (!mime) fail(400, 'Upload a PNG, JPG, WEBP or GIF image.');
     const used = await one('SELECT COALESCE(SUM(size), 0)::bigint AS n FROM images WHERE campaign_id = ?', m.campaign_id);
-    if (Number(used.n) + buf.length > MAX_IMAGES_TOTAL) fail(400, 'This campaign is out of image space (150 MB). Delete some old maps first.');
+    if (Number(used.n) + buf.length > MAX_IMAGES_TOTAL) fail(400, 'This campaign is out of image space (150 MB). Delete some old maps or handouts first.');
     const id = newId();
-    await run('INSERT INTO images (id, campaign_id, mime, bytes, size) VALUES (?, ?, ?, ?, ?)', id, m.campaign_id, mime, buf, buf.length);
+    await run('INSERT INTO images (id, campaign_id, mime, bytes, size, kind, owner_id) VALUES (?, ?, ?, ?, ?, ?, ?)', id, m.campaign_id, mime, buf, buf.length, kind, m.user_id);
     return { id, size: buf.length };
   }),
 );
 
+// Character portraits belong to a user, not a campaign (characters move between campaigns).
+const MAX_PORTRAIT = 2 * 1024 * 1024;
+maps.post(
+  '/images/portrait',
+  express.raw({ type: () => true, limit: MAX_PORTRAIT }),
+  h(async (req) => {
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const mime = sniffImage(buf);
+    if (!mime) fail(400, 'Upload a PNG, JPG, WEBP or GIF image.');
+    const used = await one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(size), 0)::bigint AS b FROM images WHERE owner_id = ? AND kind = 'portrait'`, req.user!.id);
+    if (used.n >= 60 || Number(used.b) + buf.length > 30 * 1024 * 1024) fail(400, 'You have uploaded a lot of portraits. Remove some characters first.');
+    const id = newId();
+    await run(`INSERT INTO images (id, campaign_id, mime, bytes, size, kind, owner_id) VALUES (?, NULL, ?, ?, ?, 'portrait', ?)`, id, mime, buf, buf.length, req.user!.id);
+    return { id, size: buf.length };
+  }),
+);
+
+async function canSeeImage(img: { id: string; campaign_id: string | null; kind: string; owner_id: string | null }, userId: string) {
+  if (img.kind === 'portrait') return true; // portraits are not secret
+  if (!img.campaign_id) return img.owner_id === userId;
+  const m = await membership(img.campaign_id, userId);
+  if (!m) return false;
+  if (m.role === 'dm' || img.kind !== 'handout') return true;
+  // Handout images stay hidden until the handout is shared with this player.
+  const rows = await all('SELECT shared_with FROM handouts WHERE campaign_id = ? AND image_id = ?', img.campaign_id, img.id);
+  return rows.some((r) => {
+    const sw = parseJson<'all' | string[]>(r.shared_with, []);
+    return sw === 'all' || (Array.isArray(sw) && sw.includes(userId));
+  });
+}
+
 maps.get('/images/:imgId', async (req, res) => {
   try {
-    const img = await one('SELECT campaign_id, mime, bytes FROM images WHERE id = ?', String(req.params.imgId));
-    if (!img || !(await membership(img.campaign_id, req.user!.id))) return res.status(404).json({ error: 'Not found.' });
+    const img = await one('SELECT id, campaign_id, kind, owner_id, mime, bytes FROM images WHERE id = ?', String(req.params.imgId));
+    if (!img || !(await canSeeImage(img, req.user!.id))) return res.status(404).json({ error: 'Not found.' });
     res.setHeader('Content-Type', img.mime);
     res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
     res.setHeader('Content-Security-Policy', "default-src 'none'");
@@ -385,9 +433,31 @@ maps.get('/images/:imgId', async (req, res) => {
 });
 
 /** Remove uploaded images no map uses any more. */
+/** Map data from a backup file: validated like any edit, with links to old characters/combatants dropped. */
+export function cleanImportedMap(raw: any, imageIds: Map<string, string>): MapData {
+  const d = defaults();
+  const body = isObj(raw) ? { ...raw } : {};
+  if (isObj(body.background) && body.background.kind === 'image') {
+    const id = imageIds.get(String(body.background.imageId));
+    body.background = id ? { kind: 'image', imageId: id } : { kind: 'none' };
+  }
+  try {
+    applySettings(d, body);
+  } catch {
+    d.fog = { enabled: false, revealed: '' };
+  }
+  d.tokens = (Array.isArray(body.tokens) ? body.tokens : []).slice(0, MAX_TOKENS).map((t: any) => {
+    const tok = cleanToken(t);
+    delete tok.characterId;
+    delete tok.combatantId;
+    return tok;
+  });
+  return d;
+}
+
 export async function cleanupImages(campaignId: string) {
   const rows = await all('SELECT data FROM maps WHERE campaign_id = ?', campaignId);
   const used = new Set(rows.map((r) => parseJson<any>(r.data, {}).background).filter((b) => b?.kind === 'image').map((b) => b.imageId));
-  const imgs = await all('SELECT id FROM images WHERE campaign_id = ?', campaignId);
+  const imgs = await all(`SELECT id FROM images WHERE campaign_id = ? AND kind = 'map'`, campaignId);
   for (const i of imgs) if (!used.has(i.id)) await run('DELETE FROM images WHERE id = ?', i.id);
 }

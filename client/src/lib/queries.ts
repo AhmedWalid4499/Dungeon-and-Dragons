@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errMsg } from './api';
 import type {
-  BattleMap, Campaign, CampaignListItem, CampaignRecord, Character, CharacterData, CombatState, FeedItem, RecordKind, User,
+  BattleMap, Campaign, Handout, ScheduleOption, CampaignListItem, CampaignRecord, Character, CharacterData, CombatState, FeedItem, RecordKind, User,
 } from '@shared/types';
 
 export const keys = {
@@ -15,6 +15,8 @@ export const keys = {
   characters: ['characters'] as const,
   character: (id: string) => ['character', id] as const,
   maps: (id: string) => ['maps', id] as const,
+  schedule: (id: string) => ['schedule', id] as const,
+  handouts: (id: string) => ['handouts', id] as const,
 };
 
 export const useMe = () =>
@@ -41,6 +43,12 @@ export const useCombat = (id: string) =>
 
 export const useMaps = (id: string) =>
   useQuery({ queryKey: keys.maps(id), queryFn: () => api.get<BattleMap[]>(`/campaigns/${id}/maps`) });
+
+export const useSchedule = (id: string) =>
+  useQuery({ queryKey: keys.schedule(id), queryFn: () => api.get<ScheduleOption[]>(`/campaigns/${id}/schedule`) });
+
+export const useHandouts = (id: string) =>
+  useQuery({ queryKey: keys.handouts(id), queryFn: () => api.get<Handout[]>(`/campaigns/${id}/handouts`) });
 
 export const useCharacters = () => useQuery({ queryKey: keys.characters, queryFn: () => api.get<Character[]>('/characters') });
 

@@ -44,7 +44,7 @@ export default function PlayerOverview() {
           {mine ? (
             <Link to={`${base}/me`} className="group block">
               <div className="flex items-center gap-4">
-                <Token color={mine.color} icon={mine.icon} size={60} />
+                <Token color={mine.color} icon={mine.icon} portrait={mine.portrait} size={60} />
                 <div className="min-w-0">
                   <div className="truncate text-lg font-semibold group-hover:text-gold-soft">{mine.name}</div>
                   <div className="text-sm text-muted">Level {mine.level} {mine.species} {mine.className}</div>
@@ -85,7 +85,7 @@ export default function PlayerOverview() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={cx('card p-5', next?.soon && 'border-gold/40 bg-gold/[0.05]')}>
-          <SectionTitle icon={<CalendarClock className="h-4 w-4" />}>Next session</SectionTitle>
+          <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="text-xs text-gold hover:underline">RSVP →</Link>}>Next session</SectionTitle>
           {next ? (
             <>
               <div className={cx('text-2xl font-bold', next.soon && 'text-gold')}>{next.past ? 'To be announced' : next.label}</div>
@@ -109,7 +109,7 @@ export default function PlayerOverview() {
           <div className="space-y-2">
             {party.map((m, i) => (
               <motion.div key={m.userId} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="flex items-center gap-3">
-                {m.character ? <Token color={m.character.color} icon={m.character.icon} size={32} /> : <div className="h-8 w-8 rounded-full border border-dashed border-line-strong" />}
+                {m.character ? <Token color={m.character.color} icon={m.character.icon} portrait={m.character.portrait} size={32} /> : <div className="h-8 w-8 rounded-full border border-dashed border-line-strong" />}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{m.character?.name ?? m.displayName}</div>
                   <div className="truncate text-xs text-muted">{m.character ? `${m.character.className} ${m.character.level} · ${m.displayName}` : 'Choosing a hero…'}</div>

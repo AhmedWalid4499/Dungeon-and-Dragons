@@ -125,7 +125,7 @@ interface Ping { id: number; x: number; y: number; color: string; from: string }
 interface Ruler { from: [number, number]; to: [number, number]; name?: string }
 
 export function MapStage({
-  map, campaignId, isDm, myCharacterId, myColor = '#d4a23a', myName, combat, tool, brush = 1, selectedId, onSelect, onFogPaint,
+  map, campaignId, isDm, myCharacterId, myColor = '#d4a23a', myName, combat, tool, brush = 1, selectedId, onSelect, onFogPaint, portraits,
 }: {
   map: BattleMap;
   campaignId: string;
@@ -140,6 +140,8 @@ export function MapStage({
   onSelect?: (id: string | null) => void;
   /** DM painted fog; called with the new bitset once a stroke ends. */
   onFogPaint?: (revealed: string) => void;
+  /** Character id → portrait image id, drawn on party tokens. */
+  portraits?: Record<string, string>;
 }) {
   const qc = useQueryClient();
   const box = useRef<HTMLDivElement>(null);
@@ -517,7 +519,11 @@ export function MapStage({
                   ].join(','),
                 }}
               >
-                <span style={{ textShadow: '0 2px 4px rgba(0,0,0,0.6)' }}>{t.icon || initials}</span>
+                {t.characterId && portraits?.[t.characterId] ? (
+                  <img src={`/api/images/${portraits[t.characterId]}`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover" />
+                ) : (
+                  <span style={{ textShadow: '0 2px 4px rgba(0,0,0,0.6)' }}>{t.icon || initials}</span>
+                )}
                 {status === 'down' && <span className="absolute inset-0 grid place-items-center text-[0.6em] text-bad">✕</span>}
               </div>
               {showHp && (

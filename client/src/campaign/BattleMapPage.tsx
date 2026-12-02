@@ -5,13 +5,14 @@ import {
   Crosshair, Dices, Eye, EyeOff, ExternalLink, Grid3x3, ImagePlus, Link2, MonitorPlay, MousePointer2, PanelRightClose, PanelRightOpen,
   Plus, Ruler, Settings2, Shuffle, Swords, Trash2, Upload, UserPlus, Users, CloudFog, X,
 } from 'lucide-react';
-import type { BattleMap, GeneratedMapStyle, MapBackground, MapToken } from '@shared/types';
+import type { BattleMap, Campaign, GeneratedMapStyle, MapBackground, MapToken } from '@shared/types';
 import { TOKEN_COLORS } from '@shared/character';
 import { api, errMsg } from '../lib/api';
 import { keys, useCombat, useMaps } from '../lib/queries';
 import { STYLE_INFO, renderGenerated } from '../lib/mapgen';
 import { MapStage, fogAll, patchTokenInCache, type MapTool } from '../components/MapStage';
 import { Badge, Button, Empty, Field, Input, Modal, PageLoader, Segmented, Select, Spinner, Toggle, confirmDialog, cx } from '../components/ui';
+import { useMonsters } from '../components/monsters';
 import { useCampaignCtx } from './context';
 
 export default function BattleMapPage({ panelOpen, onTogglePanel, onOpenTable }: { panelOpen: boolean; onTogglePanel: () => void; onOpenTable: () => void }) {
@@ -109,7 +110,7 @@ function PlayerMap({ map, ...table }: { map?: BattleMap; panelOpen: boolean; onT
         </div>
       </div>
       <div className="relative min-h-0 flex-1">
-        <MapStage map={map} campaignId={campaign.id} isDm={false} myCharacterId={mine?.id} myColor={mine?.color} myName={me.displayName} combat={combat} tool={tool} />
+        <MapStage map={map} campaignId={campaign.id} isDm={false} portraits={portraitsOf(campaign)} myCharacterId={mine?.id} myColor={mine?.color} myName={me.displayName} combat={combat} tool={tool} />
         <Palette>
           <ToolButton active={tool === 'select'} onClick={() => setTool('select')} label="Move (drag your token)"><MousePointer2 className="h-4 w-4" /></ToolButton>
           <ToolButton active={tool === 'ruler'} onClick={() => setTool('ruler')} label="Measure distance"><Ruler className="h-4 w-4" /></ToolButton>
@@ -126,6 +127,12 @@ function Palette({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+function portraitsOf(campaign: Campaign) {
+  const out: Record<string, string> = {};
+  for (const m of campaign.members) if (m.character?.portrait) out[m.character.id] = m.character.portrait;
+  return out;
 }
 
 function findFreeCell(map: BattleMap, x0: number, y0: number): [number, number] {
@@ -235,6 +242,7 @@ function DmMaps({ maps, ...table }: { maps: BattleMap[]; panelOpen: boolean; onT
         <MapStage
           map={map}
           campaignId={campaign.id}
+          portraits={portraitsOf(campaign)}
           isDm
           myName={me.displayName}
           combat={combat}
@@ -371,6 +379,7 @@ function AddTokensModal({ open, onClose, map }: { open: boolean; onClose: () => 
   const [size, setSize] = useState(1);
   const [side, setSide] = useState<'enemy' | 'ally' | 'party'>('enemy');
   const [hidden, setHidden] = useState(false);
+  const { data: monsters } = useMonsters();
   const heroes = campaign.members.filter((m) => m.character && !map.tokens.some((t) => t.characterId === m.character!.id));
   const add = useMutation({
     mutationFn: (tokens: Partial<MapToken>[]) => api.post<MapToken[]>(`/campaigns/${campaign.id}/maps/${map.id}/tokens`, { tokens }),
@@ -427,7 +436,12 @@ function AddTokensModal({ open, onClose, map }: { open: boolean; onClose: () => 
       >
         <div className="text-sm font-semibold">Monsters & NPCs</div>
         <div className="grid grid-cols-[1fr_5rem] gap-2">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. Goblin)" aria-label="Token name" />
+          <Input value={name} list="map-monster-names" onChange={(e) => {
+            setName(e.target.value);
+            const m = monsters?.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
+            if (m) setSize(m.tokenSize);
+          }} placeholder="Name (e.g. Goblin Warrior)" aria-label="Token name" />
+          <datalist id="map-monster-names">{(monsters ?? []).map((m) => <option key={m.id} value={m.name} />)}</datalist>
           <Input type="number" min={1} max={20} value={qty} onChange={(e) => setQty(Number(e.target.value))} aria-label="How many" />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -444,7 +458,7 @@ function AddTokensModal({ open, onClose, map }: { open: boolean; onClose: () => 
           <Button type="submit" variant="primary" loading={add.isPending} disabled={!name.trim()}><Plus className="h-4 w-4" />Add to map</Button>
         </div>
       </form>
-      <p className="mt-4 text-xs text-faint">Running a fight? The <Swords className="inline h-3 w-3" /> button places everyone from the combat tracker, with HP bars and turn highlights.</p>
+      <p className="mt-4 text-xs text-faint">Running a fight? Build it on the <b>Monsters</b> page (HP, AC and attacks filled in), then the <Swords className="inline h-3 w-3" /> button places everyone from the combat tracker, with HP bars and turn highlights.</p>
     </Modal>
   );
 }

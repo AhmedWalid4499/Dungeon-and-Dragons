@@ -7,6 +7,8 @@ import { api } from './api';
 import { initRealtime } from './realtime';
 import { closeDb, initDb, one } from './db';
 import { mailConfigured } from './mail';
+import { startReminders } from './scheduleApi';
+import { reportError } from './errors';
 
 const app = express();
 const server = createServer(app);
@@ -41,7 +43,18 @@ initRealtime(server);
 const dist = resolve('dist');
 if (existsSync(dist)) {
   app.use('/assets', express.static(resolve(dist, 'assets'), { immutable: true, maxAge: '1y' }));
-  app.use(express.static(dist, { index: false, maxAge: isProd ? '1h' : 0 }));
+
+  app.use(
+    express.static(dist, {
+      index: false,
+      maxAge: isProd ? '1h' : 0,
+      setHeaders: (res, path) => {
+        // The service worker and manifest must never be cached for long, or updates get stuck.
+        if (/(sw\.js|manifest\.webmanifest)$/.test(path)) res.setHeader('Cache-Control', 'no-cache');
+        if (path.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+      },
+    }),
+  );
   app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => res.sendFile(resolve(dist, 'index.html')));
 } else if (isProd) {
   console.warn('No dist/ folder found. Run "npm run build" first.');
@@ -51,12 +64,19 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'That file is too large.' });
   if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request.' });
   console.error(err);
+  void reportError({ source: 'server', message: err?.message || String(err), stack: err?.stack, path: `${_req.method} ${_req.originalUrl.split('?')[0]}`, userId: (_req as any).user?.id });
   res.status(500).json({ error: 'Something went wrong on the server.' });
+});
+
+process.on('unhandledRejection', (e: any) => {
+  console.error('Unhandled rejection:', e);
+  void reportError({ source: 'server', message: `Unhandled rejection: ${e?.message || String(e)}`, stack: e?.stack });
 });
 
 async function main() {
   const kind = await initDb();
   await syncAdmins();
+  startReminders();
   server.listen(PORT, () => {
     console.log(`Desperate Housewives D&D listening on port ${PORT}`);
     console.log(`  database: ${kind === 'postgres' ? 'PostgreSQL (DATABASE_URL)' : 'embedded Postgres in ./data'}`);

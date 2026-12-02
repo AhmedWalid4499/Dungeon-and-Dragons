@@ -116,6 +116,7 @@ export function summarize(id: string, d: CharacterData): CharacterSummary {
     spellSaveDc: spellSaveDc(d),
     color: d.color,
     icon: d.icon,
+    portrait: d.portrait || null,
     conditions: d.conditions,
   };
 }

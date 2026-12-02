@@ -1,9 +1,11 @@
+import { PortraitPicker } from './Portrait';
+import { ItemBrowser, ItemDetails, armorAc, itemIcon, itemSummary, useItemIndex } from './items';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   ArrowUpCircle, BedDouble, Coffee, Footprints, Heart, HeartCrack, Plus, Shield, Skull, Sparkles, Star, Swords, Trash2, Wand2, Zap,
-  Backpack, BookOpen, ScrollText, Eye, Crosshair, ChevronDown,
+  Backpack, BookOpen, ScrollText, Eye, Crosshair, ChevronDown, Search, Printer,
 } from 'lucide-react';
 import { SPELL_CLASSES, SpellBrowser, SpellDetails, SpellLevelBadge, SpellTags, spellDamage, useSpellIndex } from './spells';
 import {
@@ -12,7 +14,7 @@ import {
 } from '@shared/rules';
 import { abilityMod, initiativeOf, passivePerception, saveBonus, skillBonus, spellAttack, spellSaveDc } from '@shared/character';
 import { d20Expr, roll as localRoll } from '@shared/dice';
-import type { Character, CharacterData } from '@shared/types';
+import type { Character, CharacterData, SrdItem } from '@shared/types';
 import { useCharacter, useCharacterPatch, useHpChange } from '../lib/queries';
 import { uid } from '../lib/format';
 import { useRoll } from './dice';
@@ -62,7 +64,7 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
       <div className="card overflow-hidden">
         <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${d.color}, transparent)` }} />
         <div className="flex flex-wrap items-center gap-5 p-5">
-          <Token color={d.color} icon={d.icon} size={72} />
+          <PortraitPicker color={d.color} icon={d.icon} name={d.name} portrait={d.portrait} size={72} editable={edit} onChange={(id) => patch({ portrait: id })} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="heading truncate text-2xl font-bold sm:text-3xl">{d.name}</h1>
@@ -73,6 +75,10 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
             </p>
             {ch.ownerName && <p className="mt-0.5 text-xs text-faint">Played by {ch.ownerName}{ch.campaignName ? ` · ${ch.campaignName}` : ''}</p>}
           </div>
+          <a href={`/print/character/${ch.id}`} target="_blank" rel="noreferrer" title="Printable sheet / save as PDF"
+            className="no-print inline-flex h-8 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition hover:border-line-strong hover:text-ink">
+            <Printer className="h-4 w-4" />PDF
+          </a>
           {edit && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant={d.inspiration ? 'primary' : 'secondary'} onClick={() => patch({ inspiration: !d.inspiration })} title="Heroic Inspiration"><Star className="h-4 w-4" />Inspiration</Button>
@@ -544,6 +550,9 @@ function SpellsTab({ d, patch, edit, roll }: { d: CharacterData; patch: Patch; e
 
 function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit: boolean }) {
   const [name, setName] = useState('');
+  const [browse, setBrowse] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const index = useItemIndex();
   const coins = ['pp', 'gp', 'ep', 'sp', 'cp'] as const;
   const coinColors: Record<string, string> = { pp: '#cbd5e1', gp: '#e9b44c', ep: '#a3a3a3', sp: '#94a3b8', cp: '#c2703d' };
   const add = () => {
@@ -551,6 +560,40 @@ function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit
     patch({ inventory: [...d.inventory, { id: uid(), name: name.trim(), qty: 1 }] });
     setName('');
   };
+  const counts = new Map<string, number>();
+  for (const it of d.inventory) if (it.srdId) counts.set(it.srdId, (counts.get(it.srdId) ?? 0) + it.qty);
+  const weight = d.inventory.reduce((w, it) => w + (it.srdId ? (index.get(it.srdId)?.weight ?? 0) * it.qty : 0), 0);
+
+  function pick(it: SrdItem) {
+    const existing = d.inventory.find((x) => x.srdId === it.id);
+    const qty = it.cat === 'Ammunition' && /arrow|bolt|needle|bullet/i.test(it.name) ? 20 : 1;
+    const next: Partial<CharacterData> = {
+      inventory: existing
+        ? d.inventory.map((x) => (x.id === existing.id ? { ...x, qty: x.qty + qty } : x))
+        : [...d.inventory, { id: uid(), name: it.name, qty, srdId: it.id }],
+    };
+    let msg = `${it.name} added to your pack`;
+    // Weapons also get an attack row, worked out from STR or DEX (Finesse uses the better one).
+    if (it.cat === 'Weapon' && it.dmg && !d.attacks.some((a) => a.name.toLowerCase() === it.name.toLowerCase())) {
+      const str = mod(d.abilities.str);
+      const dex = mod(d.abilities.dex);
+      const finesse = it.props?.some((p) => p.startsWith('Finesse'));
+      const m = it.ranged ? dex : finesse ? Math.max(str, dex) : str;
+      next.attacks = [...d.attacks, { id: uid(), name: it.name, bonus: fmtMod(m + profBonus(d.level)), damage: `${it.dmg}${m ? (m > 0 ? `+${m}` : m) : ''}`, damageType: it.dmgType ?? '' }];
+      msg += ' (and to your attacks)';
+    }
+    patch(next);
+    toast.success(msg);
+  }
+
+  function equipArmor(it: SrdItem) {
+    const dex = mod(d.abilities.dex);
+    const shield = d.inventory.some((x) => x.equipped && x.srdId === 'shield') ? 2 : 0;
+    const ac = (it.ac ?? 10) + (it.acDex === undefined ? 0 : Math.min(dex, it.acDex)) + shield;
+    patch({ ac });
+    toast.success(`AC set to ${ac}`);
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-5 gap-2">
@@ -563,26 +606,56 @@ function InventoryTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit
         ))}
       </div>
       <div className="space-y-2">
-        {d.inventory.length === 0 && <p className="text-sm text-faint">Your pack is empty.</p>}
-        {d.inventory.map((it) => (
-          <ListRow key={it.id} onDelete={edit ? () => patch({ inventory: d.inventory.filter((x) => x.id !== it.id) }) : undefined}>
-            <div className="flex items-center gap-3">
-              <button disabled={!edit} onClick={() => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, equipped: !x.equipped } : x)) })}
-                className={cx('cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase', it.equipped ? 'bg-ok/15 text-ok' : 'bg-white/5 text-faint')}>
-                {it.equipped ? 'Equipped' : 'Packed'}
-              </button>
-              <span className="flex-1 truncate">{it.name}</span>
-              <span className="flex items-center text-xs text-muted">×<NumEdit value={it.qty} disabled={!edit} onCommit={(v) => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, qty: Math.max(0, v) } : x)) })} className="w-8 text-center font-semibold text-ink" /></span>
-            </div>
-          </ListRow>
-        ))}
+        {d.inventory.length === 0 && <p className="text-sm text-faint">Your pack is empty. Browse the equipment list to fill it.</p>}
+        {d.inventory.map((it) => {
+          const srd = it.srdId ? index.get(it.srdId) : undefined;
+          const isOpen = open === it.id;
+          return (
+            <ListRow key={it.id} onDelete={edit ? () => patch({ inventory: d.inventory.filter((x) => x.id !== it.id) }) : undefined}>
+              <div className="flex items-center gap-3">
+                <button disabled={!edit} onClick={() => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, equipped: !x.equipped } : x)) })}
+                  className={cx('cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase', it.equipped ? 'bg-ok/15 text-ok' : 'bg-white/5 text-faint')}>
+                  {it.equipped ? 'Equipped' : 'Packed'}
+                </button>
+                {srd ? (
+                  <button onClick={() => setOpen(isOpen ? null : it.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+                    <span className="shrink-0 text-faint">{itemIcon(srd)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{it.name}</span>
+                      <span className="block truncate text-[11px] text-faint">{itemSummary(srd)}</span>
+                    </span>
+                    <ChevronDown className={cx('h-3.5 w-3.5 shrink-0 text-faint transition', isOpen && 'rotate-180')} />
+                  </button>
+                ) : (
+                  <span className="flex-1 truncate">{it.name}</span>
+                )}
+                <span className="flex items-center text-xs text-muted">×<NumEdit value={it.qty} disabled={!edit} onCommit={(v) => patch({ inventory: d.inventory.map((x) => (x.id === it.id ? { ...x, qty: Math.max(0, v) } : x)) })} className="w-8 text-center font-semibold text-ink" /></span>
+              </div>
+              {srd && isOpen && (
+                <div className="mt-2 border-t border-line pt-2">
+                  <ItemDetails it={srd} />
+                  {edit && srd.cat === 'Armor' && srd.sub !== 'Shields' && (
+                    <Button size="sm" variant="subtle" className="mt-2" onClick={() => equipArmor(srd)}><Shield className="h-3.5 w-3.5" />Set my AC from this ({armorAc(srd)})</Button>
+                  )}
+                </div>
+              )}
+            </ListRow>
+          );
+        })}
+        {weight > 0 && <p className="text-right text-[11px] text-faint">Listed gear weighs about {Math.round(weight * 10) / 10} lb (carry limit {d.abilities.str * 15} lb)</p>}
       </div>
       {edit && (
-        <div className="flex gap-2">
-          <Input placeholder="Add an item (e.g. Rope, 50 ft)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <Button variant="primary" onClick={add}><Plus className="h-4 w-4" /></Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-1 gap-2">
+            <Input placeholder="Add an item (e.g. Lucky pebble)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="New item" />
+            <Button variant="secondary" onClick={add} aria-label="Add item"><Plus className="h-4 w-4" /></Button>
+          </div>
+          <Button variant="primary" onClick={() => setBrowse(true)}><Search className="h-4 w-4" />Browse equipment & magic items</Button>
         </div>
       )}
+      <Modal open={browse} onClose={() => setBrowse(false)} title="Equipment & magic items" width="max-w-2xl">
+        <ItemBrowser onPick={pick} counts={counts} />
+      </Modal>
     </div>
   );
 }

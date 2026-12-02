@@ -71,6 +71,7 @@ export function rowToUser(row: any): User {
     displayName: row.display_name,
     email: row.email ?? null,
     isAdmin: !!row.is_admin,
+    tz: row.tz ?? null,
   };
 }
 

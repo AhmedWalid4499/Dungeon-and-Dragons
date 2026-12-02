@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, KeyRound, Link2, LogOut, Mail, Search, Shield, ShieldCheck, UserRound } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Copy, KeyRound, Link2, LogOut, Mail, Search, Shield, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errMsg } from '../lib/api';
 import { keys, useMe } from '../lib/queries';
 import { timeAgo } from '../lib/format';
 import { Avatar, Badge, Button, Field, Input, Modal, PageHeader, SectionTitle, Spinner, confirmDialog } from '../components/ui';
 import type { User } from '@shared/types';
+import { AppSettingsCard } from '../components/AppSettings';
 
 export default function AccountPage() {
   const { data: me } = useMe();
@@ -17,8 +18,10 @@ export default function AccountPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <ProfileCard me={me} />
         <PasswordCard />
+        <AppSettingsCard />
       </div>
       {me.isAdmin && <AdminCard me={me} />}
+      {me.isAdmin && <ErrorsCard />}
     </div>
   );
 }
@@ -250,6 +253,56 @@ function AdminCard({ me }: { me: User }) {
           </Button>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+interface SiteError { id: string; source: 'server' | 'client'; message: string; stack: string; path: string; count: number; firstSeen: number; lastSeen: number }
+
+function ErrorsCard() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState<string | null>(null);
+  const errors = useQuery({ queryKey: ['admin-errors'], queryFn: () => api.get<SiteError[]>('/admin/errors'), refetchInterval: 60_000 });
+  const clear = useMutation({
+    mutationFn: (id?: string) => api.del(`/admin/errors${id ? `?id=${encodeURIComponent(id)}` : ''}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-errors'] }),
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const list = errors.data ?? [];
+  return (
+    <div id="errors" className="card scroll-mt-24 p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <SectionTitle><span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-warn" />Site errors</span></SectionTitle>
+        {list.length > 0 && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => clear.mutate(undefined)}><Trash2 className="h-4 w-4" />Clear all</Button>}
+      </div>
+      <p className="mb-3 text-sm text-muted">Crashes on the server or in players' browsers land here, and admins with an email address get an alert (at most one per error every 6 hours).</p>
+      {errors.isLoading ? <Spinner /> : list.length === 0 ? (
+        <p className="rounded-xl border border-ok/25 bg-ok/[0.06] p-3 text-sm text-ok">All quiet. No errors recorded. ✨</p>
+      ) : (
+        <div className="space-y-2">
+          {list.map((e) => (
+            <div key={e.id} className="rounded-xl border border-line bg-surface-2/60">
+              <button className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left" onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id}>
+                <Badge tone={e.source === 'server' ? 'bad' : 'warn'}>{e.source}</Badge>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{e.message}</span>
+                  <span className="block truncate text-xs text-faint">{e.path || 'unknown page'} · {e.count}× · last {timeAgo(new Date(e.lastSeen).toISOString())}</span>
+                </span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-faint transition ${open === e.id ? 'rotate-180' : ''}`} />
+              </button>
+              {open === e.id && (
+                <div className="border-t border-line p-3">
+                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all text-[11px] text-muted">{e.stack || 'No stack trace.'}</pre>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-xs text-faint">First seen {timeAgo(new Date(e.firstSeen).toISOString())}</span>
+                    <Button size="sm" variant="ghost" className="ml-auto" onClick={() => clear.mutate(e.id)}><Check className="h-4 w-4" />Mark fixed</Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { clearErrors, listErrors, reportError } from './errors';
 import { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { all, one, run, tx } from './db';
@@ -110,6 +111,22 @@ account.patch(
     }
     await run('UPDATE users SET display_name = ?, email = ? WHERE id = ?', displayName, email, me.id);
     return { user: { ...me, displayName, email } };
+  }),
+);
+
+// The browser reports its time zone so emails can show local times.
+account.post(
+  '/auth/tz',
+  requireUser,
+  h(async (req) => {
+    const tz = str(req.body?.tz, 60);
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: tz });
+    } catch {
+      fail(400, 'Unknown time zone.');
+    }
+    await run('UPDATE users SET tz = ? WHERE id = ?', tz, req.user!.id);
+    return { ok: true };
   }),
 );
 
@@ -232,5 +249,25 @@ account.patch(
     const uid = String(req.params.uid);
     if (uid === req.user!.id) fail(400, "You can't change your own admin status.");
     await run('UPDATE users SET is_admin = ? WHERE id = ?', !!req.body?.isAdmin, uid);
+  }),
+);
+
+// ---------- error alerts ----------
+
+account.get('/admin/errors', requireUser, requireAdmin, h(async () => listErrors()));
+account.delete('/admin/errors', requireUser, requireAdmin, h(async (req) => { await clearErrors(str(req.query.id, 40) || undefined); }));
+
+/** Browser errors reported by the app (window.onerror, failed renders). Signed-out visitors can report too. */
+account.post(
+  '/client-errors',
+  h(async (req) => {
+    if (!rateLimit(`client-err:${req.ip}`, 20, 10 * 60_000)) return { ok: true };
+    const b = req.body ?? {};
+    const message = str(b.message, 500);
+    if (!message) return { ok: true };
+    // Noise from browser extensions and flaky networks isn't actionable.
+    if (/ResizeObserver loop|Script error\.?$|Failed to fetch|Load failed|NetworkError|chrome-extension:|moz-extension:/i.test(`${message} ${b.stack ?? ''}`)) return { ok: true };
+    await reportError({ source: 'client', message, stack: str(b.stack, 4000), path: str(b.path, 300), userId: req.user?.id });
+    return { ok: true };
   }),
 );
