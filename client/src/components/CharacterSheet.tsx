@@ -69,7 +69,7 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
           <PortraitPicker color={d.color} icon={d.icon} name={d.name} portrait={d.portrait} size={72} editable={edit} onChange={(id) => patch({ portrait: id })} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="heading truncate text-2xl font-bold sm:text-3xl">{d.name}</h1>
+              <h1 className="heading break-words text-2xl font-bold sm:truncate sm:text-3xl">{d.name}</h1>
               {d.inspiration && <Badge tone="gold"><Star className="h-3 w-3 fill-current" />Inspired</Badge>}
             </div>
             <p className="mt-1 text-sm text-muted">
@@ -78,7 +78,7 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
             {ch.ownerName && <p className="mt-0.5 text-xs text-faint">Played by {ch.ownerName}{ch.campaignName ? ` · ${ch.campaignName}` : ''}</p>}
           </div>
           <a href={`/print/character/${ch.id}`} target="_blank" rel="noreferrer" title="Printable sheet / save as PDF"
-            className="no-print inline-flex h-8 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition hover:border-line-strong hover:text-ink">
+            className="no-print inline-flex h-8 items-center gap-1.5 rounded-xl max-sm:order-last touch:h-9 border border-line px-3 text-sm font-medium text-muted transition hover:border-line-strong hover:text-ink">
             <Printer className="h-4 w-4" />PDF
           </a>
           {edit && (
@@ -112,12 +112,12 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
               <div className="mt-1 text-3xl font-bold tabular-nums group-hover:text-gold">{fmtMod(abilityMod(d, a))}</div>
             </button>
             <NumEdit value={d.abilities[a]} disabled={!edit} onCommit={(v) => patch({ abilities: { ...d.abilities, [a]: Math.max(1, Math.min(30, v)) } })}
-              className="mx-auto mt-1 block w-12 rounded-full border border-line bg-bg/50 py-0.5 text-center text-xs font-semibold" />
+              className="mx-auto mt-1 block w-12 rounded-full border border-line bg-bg/50 py-0.5 text-center text-xs font-semibold touch:w-14 touch:py-1.5" />
           </div>
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Left column */}
         <div className="space-y-5">
           <HpCard ch={ch} patch={patch} />
@@ -140,7 +140,7 @@ function Sheet({ ch, patch, header }: { ch: Character; patch: Patch; header?: Re
             <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">Skills</h3>
             {edit && <span className="truncate text-[11px] text-faint">Click a dot for proficiency / expertise</span>}
           </div>
-          <div className="grid gap-y-0.5 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-1 2xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-y-0.5 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-1 2xl:grid-cols-2">
             {SKILL_KEYS.map((s) => {
               const level = d.expertise.includes(s) ? 2 : d.skillProfs.includes(s) ? 1 : 0;
               return (
@@ -204,11 +204,11 @@ function StatTile({ icon, label, value, onClick }: { icon: ReactNode; label: str
 
 function RollRow({ prof, label, sub, bonus, onToggle, onRoll }: { prof: number; label: string; sub?: string; bonus: number; onToggle?: () => void; onRoll: () => void }) {
   return (
-    <div className="group flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-white/[0.04]">
-      <button onClick={onToggle} disabled={!onToggle} className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full border transition', onToggle && 'cursor-pointer', prof === 2 ? 'border-gold bg-gold' : prof === 1 ? 'border-gold bg-gold/60' : 'border-line-strong')} title={prof === 2 ? 'Expertise' : prof ? 'Proficient' : 'Not proficient'}>
+    <div className="group flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-white/[0.04] touch:py-0">
+      <button onClick={onToggle} disabled={!onToggle} className={cx('relative grid h-4 w-4 shrink-0 place-items-center rounded-full border transition after:absolute after:-inset-x-2 after:-inset-y-3', onToggle && 'cursor-pointer', prof === 2 ? 'border-gold bg-gold' : prof === 1 ? 'border-gold bg-gold/60' : 'border-line-strong')} title={prof === 2 ? 'Expertise' : prof ? 'Proficient' : 'Not proficient'}>
         {prof === 2 && <span className="h-1.5 w-1.5 rounded-full bg-[#1b1305]" />}
       </button>
-      <button onClick={onRoll} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+      <button onClick={onRoll} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left touch:py-2.5">
         <span className="truncate text-sm group-hover:text-gold-soft">{label}</span>
         {sub && <span className="text-[10px] uppercase text-faint">{sub}</span>}
         <span className="ml-auto rounded-md bg-white/5 px-1.5 py-0.5 text-xs font-semibold tabular-nums group-hover:bg-gold/15 group-hover:text-gold">{fmtMod(bonus)}</span>
@@ -288,7 +288,7 @@ function HpCard({ ch, patch }: { ch: Character; patch: Patch }) {
         <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted"><Heart className="h-4 w-4 text-bad" />Hit points</h3>
         {edit && (
           <span className="flex items-center gap-1 text-xs text-muted">Max
-            <NumEdit value={d.maxHp} onCommit={(v) => patch({ maxHp: Math.max(1, v), hp: Math.min(d.hp, Math.max(1, v)) })} className="w-12 text-center font-semibold text-ink" />
+            <NumEdit value={d.maxHp} onCommit={(v) => patch({ maxHp: Math.max(1, v), hp: Math.min(d.hp, Math.max(1, v)) })} className="w-12 text-center font-semibold text-ink touch:py-1.5" />
           </span>
         )}
       </div>
@@ -352,7 +352,7 @@ function ConditionsCard({ d, patch, edit }: { d: CharacterData; patch: Patch; ed
           if (!edit && !on) return null;
           return (
             <button key={c.name} disabled={!edit} title={c.text} onClick={() => patch({ conditions: on ? d.conditions.filter((x) => x !== c.name) : [...d.conditions, c.name] })}
-              className={cx('rounded-full border px-2.5 py-1 text-xs font-medium transition', edit && 'cursor-pointer', on ? 'border-warn/50 bg-warn/15 text-warn' : 'border-line text-faint hover:text-muted')}>
+              className={cx('rounded-full border px-2.5 py-1 text-xs touch:py-1.5 font-medium transition', edit && 'cursor-pointer', on ? 'border-warn/50 bg-warn/15 text-warn' : 'border-line text-faint hover:text-muted')}>
               {c.name}
             </button>
           );
@@ -364,7 +364,7 @@ function ConditionsCard({ d, patch, edit }: { d: CharacterData; patch: Patch; ed
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <button key={i} disabled={!edit} onClick={() => patch({ exhaustion: d.exhaustion >= i ? i - 1 : i })}
-              className={cx('h-6 w-6 cursor-pointer rounded-md border text-[11px] font-semibold transition', d.exhaustion >= i ? 'border-bad/50 bg-bad/20 text-bad' : 'border-line text-faint')}>
+              className={cx('h-6 w-6 cursor-pointer rounded-md border text-[11px] font-semibold transition touch:h-8 touch:w-8', d.exhaustion >= i ? 'border-bad/50 bg-bad/20 text-bad' : 'border-line text-faint')}>
               {i}
             </button>
           ))}
@@ -699,7 +699,7 @@ function FeaturesTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit:
         </Select>
       )}
       {edit && (
-        <div className="grid gap-2 pt-2 sm:grid-cols-[2fr_1fr_80px]">
+        <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-[2fr_1fr_80px]">
           <Input placeholder="Feature name (e.g. Second Wind)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input placeholder="Source" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} />
           <Input placeholder="Uses" inputMode="numeric" value={form.uses} onChange={(e) => setForm({ ...form, uses: e.target.value.replace(/\D/g, '') })} />
@@ -718,7 +718,7 @@ function FeaturesTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit:
 function BioTab({ d, patch, edit }: { d: CharacterData; patch: Patch; edit: boolean }) {
   const p = d.personality ?? {};
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {(['traits', 'ideals', 'bonds', 'flaws'] as const).map((k) => (
         <Field key={k} label={k}>
           <TextEdit multiline value={p[k] ?? ''} disabled={!edit} onCommit={(v) => patch({ personality: { ...p, [k]: v } })} className="min-h-[70px]" />
@@ -795,7 +795,7 @@ function BasicsModal({ open, onClose, d, patch }: { open: boolean; onClose: () =
   const set = (k: keyof CharacterData, v: any) => setF((x) => ({ ...x, [k]: v }));
   return (
     <Modal open={open} onClose={onClose} title="Edit basics" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { patch({ name: f.name, species: f.species, className: f.className, subclass: f.subclass, background: f.background, alignment: f.alignment, level: f.level, xp: f.xp, initiativeBonus: f.initiativeBonus }); onClose(); }}>Save</Button></>}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
         <Field label="Species"><Select value={f.species} onChange={(e) => set('species', e.target.value)}>{SPECIES_NAMES.map((s) => <option key={s}>{s}</option>)}</Select></Field>
         <Field label="Class"><Select value={f.className} onChange={(e) => set('className', e.target.value)}>{CLASS_NAMES.map((s) => <option key={s}>{s}</option>)}</Select></Field>

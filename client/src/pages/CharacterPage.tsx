@@ -37,7 +37,7 @@ export default function CharacterPage() {
         characterId={id}
         header={
           <div className="flex items-center justify-between">
-            <Link to={ch?.campaignId ? `/c/${ch.campaignId}` : '/characters'} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+            <Link to={ch?.campaignId ? `/c/${ch.campaignId}` : '/characters'} className="-my-2 flex min-w-0 items-center gap-1.5 py-2 text-sm text-muted hover:text-ink">
               <ArrowLeft className="h-4 w-4" />{ch?.campaignName ? `Back to ${ch.campaignName}` : 'All characters'}
             </Link>
             {ch && me && ch.ownerId === me.id && (

@@ -356,8 +356,8 @@ function AddCombatant({ onAdd, existing }: { onAdd: (list: Combatant[]) => void;
       </div>
       {match && !f.hp && !f.ac && !f.initBonus && <p className="mt-2 text-xs text-gold/90">✨ {match.name} is in the monster list: HP, AC, initiative and attacks will be filled in for you.</p>}
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
-        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollInit} onChange={(e) => setF({ ...f, rollInit: e.target.checked })} className="accent-[#e9b44c]" />Roll initiative now</label>
-        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollHp} onChange={(e) => setF({ ...f, rollHp: e.target.checked })} className="accent-[#e9b44c]" />Roll HP dice (otherwise average)</label>
+        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollInit} onChange={(e) => setF({ ...f, rollInit: e.target.checked })} className="h-5 w-5 accent-[#e9b44c]" />Roll initiative now</label>
+        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={f.rollHp} onChange={(e) => setF({ ...f, rollHp: e.target.checked })} className="h-5 w-5 accent-[#e9b44c]" />Roll HP dice (otherwise average)</label>
       </div>
       <Modal open={picker} onClose={() => setPicker(false)} title="Add from the monster list" width="max-w-3xl">
         <div className="mb-3 flex items-center gap-2 text-sm text-muted">How many each time: <NumberStepper value={pickQty} min={1} max={20} onChange={setPickQty} /></div>

@@ -104,10 +104,10 @@ export default function Dashboard() {
       </div>
 
       {/* Where we are now + next session + progress */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="card relative overflow-hidden p-5 lg:col-span-2">
           <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold/10 blur-3xl" />
-          <SectionTitle icon={<MapPin className="h-4 w-4" />} action={<Link to={`${base}/sessions`} className="text-xs text-gold hover:underline">Session log →</Link>}>Where we are now</SectionTitle>
+          <SectionTitle icon={<MapPin className="h-4 w-4" />} action={<Link to={`${base}/sessions`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">Session log →</Link>}>Where we are now</SectionTitle>
           {s.latest ? (
             <div className="relative space-y-3">
               <div className="flex flex-wrap items-baseline gap-x-3">
@@ -129,7 +129,7 @@ export default function Dashboard() {
         </div>
         <div className="space-y-4">
           <div className={cx('card p-5', next?.soon && 'border-gold/40 bg-gold/[0.05]')}>
-            <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="text-xs text-gold hover:underline">Schedule →</Link>}>Next session</SectionTitle>
+            <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">Schedule →</Link>}>Next session</SectionTitle>
             {next ? (
               <>
                 <div className={cx('text-2xl font-bold', next.past ? 'text-warn' : next.soon ? 'text-gold' : '')}>{next.label}</div>
@@ -149,9 +149,9 @@ export default function Dashboard() {
       </div>
 
       {/* Party + quests */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="card p-5">
-          <SectionTitle icon={<Shield className="h-4 w-4" />} action={<Link to={`${base}/party`} className="text-xs text-gold hover:underline">Party →</Link>}>Party roster</SectionTitle>
+          <SectionTitle icon={<Shield className="h-4 w-4" />} action={<Link to={`${base}/party`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">Party →</Link>}>Party roster</SectionTitle>
           {s.players.length === 0 ? (
             <p className="text-sm text-muted">No players yet. Share your invite code.</p>
           ) : (
@@ -175,7 +175,7 @@ export default function Dashboard() {
           )}
         </div>
         <div className="card p-5">
-          <SectionTitle icon={<BookOpen className="h-4 w-4" />} action={<Link to={`${base}/quests`} className="text-xs text-gold hover:underline">All quests →</Link>}>Active quests</SectionTitle>
+          <SectionTitle icon={<BookOpen className="h-4 w-4" />} action={<Link to={`${base}/quests`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">All quests →</Link>}>Active quests</SectionTitle>
           {s.activeQuests.length === 0 ? (
             <p className="text-sm text-muted">No active quests.</p>
           ) : (
@@ -198,7 +198,7 @@ export default function Dashboard() {
       </div>
 
       {/* Charts + recent sessions */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="card p-5">
           <SectionTitle icon={<BookOpen className="h-4 w-4" />}>Quest status</SectionTitle>
           <Bars data={QUEST_STATUS.map((k) => ({ label: k, value: s.quests.filter((q) => (q.data.status || 'Not started') === k).length }))} />

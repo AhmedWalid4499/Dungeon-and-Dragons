@@ -137,14 +137,14 @@ function ProposeForm({ upcoming }: { upcoming: ScheduleOption[] }) {
           ))}
         </AnimatePresence>
         {dates.length < 6 && (
-          <button className="flex cursor-pointer items-center gap-1 text-sm text-gold hover:underline" onClick={() => {
+          <button className="-my-1 flex cursor-pointer items-center gap-1 py-2 text-sm text-gold hover:underline" onClick={() => {
             const last = new Date(dates[dates.length - 1] || defaultTime());
             last.setDate(last.getDate() + 1);
             setDates([...dates, toLocalInput(last.getTime())]);
           }}><Plus className="h-4 w-4" />Add another option</button>
         )}
       </div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-[160px_1fr]">
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr]">
         <Select value={duration} onChange={(e) => setDuration(e.target.value)} aria-label="Session length">
           {[2, 3, 4, 5, 6, 8].map((h) => <option key={h} value={h * 60}>{h} hours</option>)}
         </Select>
@@ -173,7 +173,7 @@ function RsvpButtons({ o, compact }: { o: ScheduleOption; compact?: boolean }) {
     <div className="flex gap-1.5" role="group" aria-label="Your answer">
       {ANSWERS.map((a) => (
         <button key={a.v} onClick={() => answer(a.v)} aria-pressed={mine === a.v}
-          className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition', mine === a.v ? a.cls : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink')}>
+          className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs touch:py-1.5 font-semibold transition', mine === a.v ? a.cls : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink')}>
           <a.icon className="h-3.5 w-3.5" />{compact ? null : a.label}{compact && <span className="sr-only">{a.label}</span>}
         </button>
       ))}

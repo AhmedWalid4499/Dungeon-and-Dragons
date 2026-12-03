@@ -155,7 +155,7 @@ function NpcCard() {
         <Field label="Who do you need?">
           <Textarea rows={2} value={brief} onChange={(e) => setBrief(e.target.value)} aria-label="NPC brief" placeholder="A nervous gnome who runs the lighthouse and knows too much… (or leave blank to be surprised)" />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Where"><Input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="The Drowned Rat tavern" className="h-9 text-sm" /></Field>
           <Field label="Attitude">
             <Select value={attitude} onChange={(e) => setAttitude(e.target.value)} aria-label="Attitude" className="h-9 text-sm">

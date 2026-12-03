@@ -50,7 +50,7 @@ export default function RecordsPage({ kind }: { kind: ListKind }) {
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${cfg.title.toLowerCase()}…`} className="pl-9" />
           </div>
           {cfg.filterOptions && (
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+            <div className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto">
               {['All', ...cfg.filterOptions].map((o) => (
                 <button key={o} onClick={() => setFilter(o)}
                   className={cx('flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition', filter === o ? 'border-gold/50 bg-gold/10 text-gold-soft' : 'border-line text-muted hover:text-ink')}>
@@ -65,7 +65,7 @@ export default function RecordsPage({ kind }: { kind: ListKind }) {
       )}
 
       {isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-32" />)}</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-32" />)}</div>
       ) : !records?.length ? (
         <Empty icon={<Icon className="h-6 w-6" />} title={isDm ? `No ${cfg.title.toLowerCase()} yet` : 'Nothing here yet'}
           body={isDm ? cfg.description : 'Your DM will add entries here as the story unfolds.'}
@@ -77,7 +77,7 @@ export default function RecordsPage({ kind }: { kind: ListKind }) {
       ) : cfg.layout === 'table' ? (
         <LootTable cfg={cfg} list={list} all={records} onOpen={setEditing} />
       ) : (
-        <motion.div layout className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <motion.div layout className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence>
             {list.map((r) => (
               <RecordCard key={r.id} cfg={cfg} r={r} isDm={isDm} onOpen={() => setEditing(r)} onToggleReveal={() => update.mutate({ id: r.id, data: { revealed: r.data.revealed === false } })} />
@@ -271,7 +271,7 @@ function RecordDrawer({ cfg, open, record, isDm, defaults, onClose, onSave, onDe
           <Button variant="primary" onClick={save} loading={saving}>{record ? 'Save changes' : `Add ${cfg.singular}`}</Button>
         </>
       }>
-      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {cfg.revealable && (
           <div className="rounded-xl border border-line bg-surface-2/60 p-3 sm:col-span-2">
             <Toggle checked={form.revealed !== false} onChange={(v) => setForm({ ...form, revealed: v })}

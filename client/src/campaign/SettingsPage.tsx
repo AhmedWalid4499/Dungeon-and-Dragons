@@ -71,11 +71,11 @@ function DmSettings() {
 
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]">
       <form onSubmit={save} className="card space-y-4 p-5">
         <SectionTitle>Campaign details</SectionTitle>
         <Field label="Campaign name"><Input value={f.name} onChange={(e) => set('name', e.target.value)} required /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Setting / world"><Input value={f.setting ?? ''} onChange={(e) => set('setting', e.target.value)} /></Field>
           <Field label="Adventure"><Input value={f.adventure ?? ''} onChange={(e) => set('adventure', e.target.value)} /></Field>
           <Field label="Start date"><Input type="date" value={f.startDate ?? ''} onChange={(e) => set('startDate', e.target.value)} /></Field>

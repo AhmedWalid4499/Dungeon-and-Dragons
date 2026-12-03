@@ -13,7 +13,7 @@ type Mode = 'login' | 'register' | 'forgot';
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
+    <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-2">
       <div className="relative hidden overflow-hidden border-r border-line lg:block">
         <div className="absolute inset-0 bg-[radial-gradient(800px_500px_at_30%_20%,rgba(233,180,76,0.18),transparent_60%),radial-gradient(600px_400px_at_80%_90%,rgba(232,93,63,0.14),transparent_60%)]" />
         <div className="relative flex h-full flex-col justify-between p-12">

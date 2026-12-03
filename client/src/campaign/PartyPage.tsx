@@ -20,7 +20,7 @@ export default function PartyPage() {
       {players.length === 0 ? (
         <Empty icon={<Users className="h-6 w-6" />} title="No players yet" body={isDm ? `Share the invite code ${campaign.code.slice(0, 3)}-${campaign.code.slice(3)} with your friends.` : 'Your companions will appear here.'} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {players.map((m, i) => (
             <motion.div key={m.userId} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               <MemberCard m={m} isDm={isDm} online={online.includes(m.userId)} base={base} />
@@ -111,7 +111,7 @@ function DmNotes({ m }: { m: Member }) {
           {['Active', 'Absent', 'Retired', 'Dead'].map((s) => <option key={s}>{s}</option>)}
         </Select>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field('hooks', 'Backstory hooks', 'Missing mentor; owes a debt…')}
         {field('goal', 'Goal', 'Find their old captain')}
         {field('secret', 'Secret', 'Deserted their unit')}

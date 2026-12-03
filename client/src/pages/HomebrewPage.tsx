@@ -312,7 +312,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2">{children}</div>;
+  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div>;
 }
 
 /** Pick several from a list (e.g. classes, saving throws, skills). */
@@ -323,7 +323,7 @@ function MultiPick({ options, value, onChange, max }: { options: [string, string
         const on = value.includes(v);
         return (
           <button key={v} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== v) : max && value.length >= max ? [...value.slice(1), v] : [...value, v])}
-            className={cx('cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition', on ? 'border-arcane/50 bg-arcane/15 text-ink' : 'border-line text-muted hover:text-ink')}>
+            className={cx('cursor-pointer rounded-full border px-2.5 py-1 text-xs touch:py-1.5 font-medium transition', on ? 'border-arcane/50 bg-arcane/15 text-ink' : 'border-line text-muted hover:text-ink')}>
             {label}
           </button>
         );

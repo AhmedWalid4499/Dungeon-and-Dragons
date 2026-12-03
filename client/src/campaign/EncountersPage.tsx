@@ -34,7 +34,7 @@ export default function EncountersPage() {
     <div>
       <PageHeader icon={<Skull className="h-7 w-7" />} title="Monsters & encounters"
         subtitle="Browse every SRD monster, build a fight, check how tough it is for your party, then send it to the combat tracker in one click." />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="order-2 lg:order-1">
           <MonsterBrowser onAdd={add} counts={counts} addLabel="Add" onRoll={(expr, label) => roll(expr, { label })} />
         </div>
@@ -148,7 +148,7 @@ function EncounterBuilder({ entries, setEntries, index }: { entries: Entry[]; se
           <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted">
             <span className="flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />Party</span>
             {heroes.length > 0 && (
-              <button className="cursor-pointer text-[11px] font-medium normal-case text-gold hover:underline" onClick={() => setCustom(custom ? null : { count: heroes.length, level: Math.round(levels.reduce((a, b) => a + b, 0) / Math.max(1, levels.length)) || 1 })}>
+              <button className="-my-2 cursor-pointer py-2 text-[11px] font-medium normal-case text-gold hover:underline" onClick={() => setCustom(custom ? null : { count: heroes.length, level: Math.round(levels.reduce((a, b) => a + b, 0) / Math.max(1, levels.length)) || 1 })}>
                 {custom ? 'Use my party' : 'Customise'}
               </button>
             )}
@@ -166,12 +166,12 @@ function EncounterBuilder({ entries, setEntries, index }: { entries: Entry[]; se
         </div>
 
         {/* Send */}
-        <div className="mt-4 space-y-2 border-t border-line pt-4">
+        <div className="mt-4 flex flex-col items-start gap-1 border-t border-line pt-4">
           <Toggle size="sm" checked={opts.rollInit} onChange={(v) => setOpts({ ...opts, rollInit: v })} label={<span className="text-xs text-muted">Roll initiative for them</span>} />
           <Toggle size="sm" checked={opts.rollHp} onChange={(v) => setOpts({ ...opts, rollHp: v })} label={<span className="text-xs text-muted">Roll hit points (otherwise average)</span>} />
           <Toggle size="sm" checked={opts.hidden} onChange={(v) => setOpts({ ...opts, hidden: v })} label={<span className="text-xs text-muted">Hidden from players (ambush!)</span>} />
           {campaign.activeMapId && <Toggle size="sm" checked={opts.place} onChange={(v) => setOpts({ ...opts, place: v })} label={<span className="text-xs text-muted">Drop tokens on the shown battle map</span>} />}
-          <Button variant="primary" className="w-full justify-center" disabled={!rows.length} loading={busy} onClick={send}>
+          <Button variant="primary" className="mt-1 w-full justify-center" disabled={!rows.length} loading={busy} onClick={send}>
             <Swords className="h-4 w-4" />Send to combat{total ? ` (${total})` : ''}
           </Button>
           <div className="flex gap-2">
