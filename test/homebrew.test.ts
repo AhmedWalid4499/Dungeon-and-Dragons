@@ -151,6 +151,9 @@ for (const mode of ['realtime', 'fallback'] as const) {
         const sent = openai.seen.speech.at(-1);
         assert.equal(sent.voice, 'coral');
         assert.equal(sent.input, 'Welcome to Wisteria Lane, dearie.');
+        // Falling back is flagged to the site admin (the first account) before the old endpoint shuts down.
+        const errors = await DM.get('/admin/errors');
+        assert.match(JSON.stringify(errors.data), /old speech service/);
       }
       const outsider = await fetch(`${srv.base}/api/campaigns/${campaignId}/voice/${clip}`, { headers: { cookie: STRANGER.cookie } });
       assert.equal(outsider.status, 404);
