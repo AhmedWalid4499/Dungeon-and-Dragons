@@ -26,6 +26,11 @@ export interface CampaignDetails {
   storyStyle?: string;
   /** Art gallery image used as the book cover. */
   storyCover?: string;
+  /** Back-cover text for the printed book. */
+  storyBlurb?: string;
+  /** Printed book size and paper. */
+  printTrim?: string;
+  printPaper?: string;
   /** How AI pictures for this campaign should look. */
   artStyle?: string;
 }
@@ -526,4 +531,81 @@ export interface RecordingInfo {
   sessionId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------- session prep ----------
+
+export interface PrepScene { title: string; goal: string; setup: string; beats: string; ifStuck: string }
+export interface PrepNpc {
+  name: string; role: string; look: string; personality: string; voiceStyle: string; voice: string;
+  attitude: string; wants: string; secret: string; scene: number;
+}
+export interface SessionPrep {
+  id: string;
+  sessionNumber: number | null;
+  wishes: string;
+  plan: {
+    title: string;
+    premise: string;
+    scenes: PrepScene[];
+    encounter: {
+      name: string; scene: number; setup: string; tactics: string; twist: string;
+      monsters: { id: string; name: string; cr: string; qty: number; xp: number }[];
+      xp: number; difficulty: string;
+    };
+    npcs: PrepNpc[];
+    handout: { title: string; text: string; picture: string };
+    loot: string;
+    tips: string;
+  };
+  /** Which parts the DM already kept, e.g. { "npc-0": "<record id>", handout: "<handout id>" }. */
+  kept: Record<string, string>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------- between-session scenes ----------
+
+export interface Scene {
+  id: string;
+  kind: 'scene' | 'letter';
+  title: string;
+  setting: string;
+  /** 'all' or the user ids taking part (the DM always can see every scene). */
+  participants: 'all' | string[];
+  status: 'open' | 'closed';
+  sessionId: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  postCount: number;
+  lastPost: { speaker: string; body: string; createdAt: string } | null;
+}
+export interface ScenePost {
+  id: string;
+  userId: string;
+  userName: string;
+  speaker: string;
+  npc: boolean;
+  body: string;
+  voice: string | null;
+  hasAudio: boolean;
+  createdAt: string;
+}
+
+// ---------- campaign wrapped ----------
+
+export interface WrappedCard {
+  kind: 'intro' | 'stat' | 'award' | 'quote' | 'npc' | 'outro';
+  title: string;
+  big?: string;
+  body?: string;
+  who?: string;
+  imageId?: string | null;
+}
+export interface Wrapped {
+  id: string;
+  title: string;
+  cards: WrappedCard[];
+  createdAt: string;
 }

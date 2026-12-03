@@ -60,6 +60,13 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
   useSocketEvent('journal:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.journal(campaignId) }), [campaignId, qc]));
   useSocketEvent('chapters:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.chapters(campaignId) }), [campaignId, qc]));
   useSocketEvent('art:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.art(campaignId) }), [campaignId, qc]));
+  useSocketEvent('prep:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.preps(campaignId) }), [campaignId, qc]));
+  useSocketEvent('scenes:changed', useCallback((p: any) => {
+    if (!forThis(p)) return;
+    qc.invalidateQueries({ queryKey: keys.scenes(campaignId) });
+    if (p.sceneId) qc.invalidateQueries({ queryKey: keys.scene(campaignId, p.sceneId) });
+  }, [campaignId, qc]));
+  useSocketEvent('wrapped:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.wrapped(campaignId) }), [campaignId, qc]));
   useSocketEvent('recording:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.recordings(campaignId) }), [campaignId, qc]));
   useSocketEvent('ambience', useCallback((p: { campaignId: string; ambience: Ambience | null }) => {
     if (!forThis(p)) return;

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, BookOpenText, Download, Eye, EyeOff, Feather, Pencil, Plus, Settings2, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenText, ChevronDown, Download, Eye, EyeOff, Feather, Info, Pencil, Plus, Printer, Settings2, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import type { Campaign, Chapter } from '@shared/types';
 import { api, errMsg } from '../lib/api';
 import { keys, useRecordsOf } from '../lib/queries';
-import { imageUrl, useArt, useChapters, wordCount } from '../lib/story';
+import { downloadFile, imageUrl, useArt, useChapters, wordCount } from '../lib/story';
 import { AiSetup, useAiStatus } from '../components/AiSetup';
 import { Badge, Button, Drawer, Empty, Field, Input, PageHeader, Segmented, Select, Spinner, Textarea, Toggle, confirmDialog, cx } from '../components/ui';
 import { useCampaignCtx } from './context';
@@ -32,17 +32,7 @@ export default function StorybookPage() {
   async function download(ext: 'epub' | 'docx') {
     setBusy(ext);
     try {
-      const res = await fetch(`/api/campaigns/${campaign.id}/storybook.${ext}${drafts ? '?drafts=1' : ''}`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Download failed.');
-      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `Storybook.${ext}`);
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadFile(`/campaigns/${campaign.id}/storybook.${ext}${drafts ? '?drafts=1' : ''}`, `Storybook.${ext}`);
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -69,6 +59,8 @@ export default function StorybookPage() {
           <p className="mt-2 text-xs text-faint">To read on Kindle, send the EPUB with Amazon’s “Send to Kindle”.</p>
         </div>
       </div>
+
+      {list.length > 0 && <PrintCard drafts={drafts} />}
 
       {isDm && ai.data && !ai.data.enabled && <AiSetup what="AI chapter writing" />}
       {isDm && <WriteCard chapters={list} disabled={!ai.data?.enabled} />}
@@ -282,8 +274,15 @@ function BookSettings({ onClose }: { onClose: () => void }) {
   const [storyTitle, setTitle] = useState(campaign.details.storyTitle ?? '');
   const [storyStyle, setStyle] = useState(campaign.details.storyStyle || STYLES[0].text);
   const [storyCover, setCover] = useState(campaign.details.storyCover ?? '');
+  const [storyBlurb, setBlurb] = useState(campaign.details.storyBlurb ?? '');
+  const ai = useAiStatus();
+  const writeBlurb = useMutation({
+    mutationFn: () => api.post<{ blurb: string }>(`/campaigns/${campaign.id}/storybook/blurb`),
+    onSuccess: (r) => setBlurb(r.blurb),
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const save = useMutation({
-    mutationFn: () => api.patch<Campaign>(`/campaigns/${campaign.id}`, { details: { storyTitle, storyStyle, storyCover } }),
+    mutationFn: () => api.patch<Campaign>(`/campaigns/${campaign.id}`, { details: { storyTitle, storyStyle, storyCover, storyBlurb } }),
     onSuccess: (c) => { qc.setQueryData(keys.campaign(campaign.id), c); toast.success('Book settings saved'); onClose(); },
     onError: (e) => toast.error(errMsg(e)),
   });
@@ -303,6 +302,14 @@ function BookSettings({ onClose }: { onClose: () => void }) {
           <p className="mt-1 text-xs text-faint">Describe it in your own words too: tense, point of view, authors you like, things to avoid.</p>
         </div>
         <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="label mb-0">Back cover blurb (printed book)</span>
+            {ai.data?.enabled && <Button size="sm" variant="ghost" loading={writeBlurb.isPending} onClick={() => writeBlurb.mutate()}><Wand2 className="h-3.5 w-3.5" />{storyBlurb ? 'Rewrite' : 'Write it for me'}</Button>}
+          </div>
+          <Textarea value={storyBlurb} onChange={(e) => setBlurb(e.target.value)} maxLength={1500} className="min-h-[120px]" placeholder="On Wisteria Lane, everyone has a secret…" />
+          <p className="mt-1 text-xs text-faint">A short teaser for the back of the paperback. About 100 words works best.</p>
+        </div>
+        <div>
           <span className="label">Cover picture</span>
           {!art.length ? (
             <p className="text-sm text-muted">Make a picture in the Art gallery first, then choose it here.</p>
@@ -319,5 +326,100 @@ function BookSettings({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </Drawer>
+  );
+}
+
+const TRIM_OPTIONS = [
+  { value: '5x8', label: '5 × 8″' },
+  { value: '5.5x8.5', label: '5.5 × 8.5″' },
+  { value: '6x9', label: '6 × 9″' },
+] as const;
+
+interface PrintInfo {
+  pages: number; words: number; trim: string; trimLabel: string; paper: 'white' | 'cream';
+  cover: { width: number; height: number; spine: number }; notes: string[];
+}
+
+/** Everything needed to order real printed copies from a print-on-demand service. */
+function PrintCard({ drafts }: { drafts: boolean }) {
+  const { campaign, isDm } = useCampaignCtx();
+  const [open, setOpen] = useState(false);
+  const [trim, setTrim] = useState(campaign.details.printTrim || '6x9');
+  const [paper, setPaper] = useState<'cream' | 'white'>(campaign.details.printPaper === 'white' ? 'white' : 'cream');
+  const [busy, setBusy] = useState('');
+  const q = `trim=${trim}&paper=${paper}${isDm && drafts ? '&drafts=1' : ''}`;
+  const info = useQuery({
+    queryKey: ['print-info', campaign.id, q],
+    queryFn: () => api.get<PrintInfo>(`/campaigns/${campaign.id}/storybook-print?${q}`),
+    enabled: open,
+    staleTime: 60_000,
+  });
+  const qc = useQueryClient();
+  async function remember(next: { printTrim?: string; printPaper?: string }) {
+    if (!isDm) return;
+    try { qc.setQueryData(keys.campaign(campaign.id), await api.patch<Campaign>(`/campaigns/${campaign.id}`, { details: next })); } catch { /* not important */ }
+  }
+  async function get(part: 'interior' | 'cover') {
+    setBusy(part);
+    try { await downloadFile(`/campaigns/${campaign.id}/storybook-${part}.pdf?${q}`, `Storybook ${part}.pdf`); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(''); }
+  }
+  const d = info.data;
+  return (
+    <div className="card mb-5 overflow-hidden">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-3 p-5 text-left">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/10 text-gold"><Printer className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Order a printed copy</span>
+          <span className="block text-sm text-muted">Print-ready paperback files for Amazon KDP, Lulu and other print-on-demand services.</span>
+        </span>
+        <ChevronDown className={cx('h-5 w-5 shrink-0 text-muted transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="space-y-4 border-t border-line p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <span className="label">Book size</span>
+              <Segmented value={trim} onChange={(v) => { setTrim(v); void remember({ printTrim: v }); }} options={TRIM_OPTIONS.map((o) => ({ ...o }))} />
+            </div>
+            <div>
+              <span className="label">Paper</span>
+              <Segmented value={paper} onChange={(v) => { setPaper(v); void remember({ printPaper: v }); }} options={[{ value: 'cream', label: 'Cream (novels)' }, { value: 'white', label: 'White' }]} />
+            </div>
+          </div>
+          {info.isLoading ? (
+            <div className="flex items-center gap-2 text-sm text-muted"><Spinner />Setting the pages… a long book can take a few seconds.</div>
+          ) : info.error ? (
+            <p className="text-sm text-bad">{errMsg(info.error)}</p>
+          ) : d && (
+            <>
+              <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                {[['Pages', d.pages], ['Size', d.trimLabel.split(' (')[0]], ['Spine', `${d.cover.spine.toFixed(3)}″`], ['Cover file', `${d.cover.width.toFixed(3)} × ${d.cover.height}″`]].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-white/[0.03] p-3"><dt className="text-[11px] uppercase tracking-wider text-faint">{k}</dt><dd className="mt-0.5 font-semibold tabular-nums">{v}</dd></div>
+                ))}
+              </dl>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" loading={busy === 'interior'} onClick={() => get('interior')}><Download className="h-4 w-4" />Inside pages (PDF)</Button>
+                <Button loading={busy === 'cover'} onClick={() => get('cover')}><Download className="h-4 w-4" />Cover (PDF)</Button>
+              </div>
+              {d.notes.length > 0 && (
+                <ul className="space-y-1.5 text-xs text-muted">
+                  {d.notes.map((n) => <li key={n} className="flex gap-2"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />{n}</li>)}
+                </ul>
+              )}
+              <details className="rounded-xl bg-white/[0.03] p-4 text-sm">
+                <summary className="cursor-pointer font-medium">How to order copies</summary>
+                <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+                  <li>Make a free account at <b className="text-ink">kdp.amazon.com</b> (Amazon) or <b className="text-ink">lulu.com</b> and start a new <b className="text-ink">paperback</b>.</li>
+                  <li>Choose the same settings: <b className="text-ink">{d.trimLabel}</b>, <b className="text-ink">{paper}</b> paper, <b className="text-ink">black and white</b> inside, <b className="text-ink">no bleed</b>, and a matte or glossy cover.</li>
+                  <li>Upload <b className="text-ink">Inside pages</b> as the manuscript and <b className="text-ink">Cover</b> as a ready-made cover (on Amazon: “Upload a cover you already have”).</li>
+                  <li>For copies just for your group, Lulu can print without publishing the book anywhere. On Amazon, order <b className="text-ink">proof copies</b> before publishing (they carry a small “Not for resale” mark).</li>
+                </ol>
+                <p className="mt-3 text-xs text-faint">If you change the size, paper or chapters, download both files again: the spine width depends on the page count.</p>
+              </details>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

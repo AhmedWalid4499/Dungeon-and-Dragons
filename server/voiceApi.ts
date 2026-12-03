@@ -206,7 +206,7 @@ function cleanRequest(body: any) {
   return { text, voiceId, style: str(body?.style, 300), speaker: str(body?.speaker, 60) };
 }
 
-async function speak(userId: string, campaignId: string, body: any) {
+export async function speak(userId: string, campaignId: string, body: any) {
   if (!voiceEnabled()) fail(503, 'AI voices are not set up yet. Add an OPENAI_API_KEY variable on the server (Railway → Variables) to turn them on.');
   const r = cleanRequest(body);
   if (!rateLimit(`voice:${userId}`, 30, 10 * 60_000) || !rateLimit(`voice-c:${campaignId}`, 400, 24 * 60 * 60_000)) {

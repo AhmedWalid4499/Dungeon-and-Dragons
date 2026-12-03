@@ -16,6 +16,9 @@ import { journal } from './journalApi';
 import { story } from './storyApi';
 import { art } from './artApi';
 import { recordings } from './recordApi';
+import { prep } from './prepApi';
+import { scenes } from './sceneApi';
+import { wrapped } from './wrappedApi';
 import { push, pushTo } from './push';
 import { seedSampleCampaign } from './seed';
 import { roll as rollDice, type RollMode } from '../shared/dice';
@@ -592,6 +595,9 @@ api.use(journal);
 api.use(story);
 api.use(art);
 api.use(recordings);
+api.use(prep);
+api.use(scenes);
+api.use(wrapped);
 api.use(handouts);
 
 // ---------- characters ----------

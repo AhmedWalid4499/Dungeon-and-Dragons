@@ -5,7 +5,11 @@ import { fail, h, requireDm, requireMember, str } from './http';
 import { write, parseAnswer } from './llm';
 import { campaignContext, limit } from './aiApi';
 import { sharedDiary } from './journalApi';
+import { sceneNotes, scenesAfter } from './sceneApi';
+import { createHash } from 'node:crypto';
 import { docx, epub, fileName, type Book } from './books';
+import { TRIMS, coverSize, isTrim, printCover, printInterior, type Paper, type PrintOptions, type Trim } from './printBook';
+import { rateLimit } from './auth';
 import type { CampaignDetails, Chapter } from '../shared/types';
 
 /**
@@ -175,15 +179,21 @@ story.post(
     } else {
       await checkCount(m.campaign_id);
     }
-    const sid = sessionId || existing?.session_id;
-    if (!sid) fail(400, 'Pick the session this chapter is about.');
-    const notes = await sessionNotes(m.campaign_id, sid);
+    const sceneId = str(req.body?.sceneId, 40);
+    const scene = sceneId ? await sceneNotes(m.campaign_id, sceneId) : null;
+    if (scene && scene.posts < 2) fail(400, 'That scene needs a few more lines before it can become a chapter.');
+    const sid = scene ? scene.sessionId : sessionId || existing?.session_id;
+    if (!sid && !scene) fail(400, 'Pick the session this chapter is about.');
+    const notes = scene
+      ? { data: { ...(sid ? (await sessionNotes(m.campaign_id, sid)).data : {}), title: scene.title, half: true } as Record<string, any>, text: scene.text }
+      : await sessionNotes(m.campaign_id, sid!);
     if (notes.text.replace(/\s/g, '').length < 30) fail(400, 'That session has hardly any notes yet. Fill in "What happened" in the session log first.');
+    const between = !scene && sid ? await scenesAfter(m.campaign_id, sid) : [];
 
     const camp = await one('SELECT details FROM campaigns WHERE id = ?', m.campaign_id);
     const details = parseJson<CampaignDetails>(camp.details, {});
-    const diary = await sharedDiary(m.campaign_id, sid);
-    const rec = await one(`SELECT transcript FROM recordings WHERE campaign_id = ? AND session_id = ? AND transcript <> '' ORDER BY created_at DESC LIMIT 1`, m.campaign_id, sid);
+    const diary = scene || !sid ? [] : await sharedDiary(m.campaign_id, sid);
+    const rec = scene || !sid ? null : await one(`SELECT transcript FROM recordings WHERE campaign_id = ? AND session_id = ? AND transcript <> '' ORDER BY created_at DESC LIMIT 1`, m.campaign_id, sid);
     const previous = await one(`SELECT title, body FROM chapters WHERE campaign_id = ? ${existing ? 'AND position < ?' : ''} ORDER BY position DESC LIMIT 1`,
       ...(existing ? [m.campaign_id, existing.position] : [m.campaign_id]));
     const cast = await castNotes(m.campaign_id, `${notes.text}\n${diary.map((d) => d.body).join('\n')}`);
@@ -191,14 +201,17 @@ story.post(
     const prompt = [
       await campaignContext(m.campaign_id),
       `<writing_style>\n${details.storyStyle || DEFAULT_STYLE}\n</writing_style>`,
-      `<session_notes>\n${notes.text}\n</session_notes>`,
+      scene
+        ? `<between_sessions_scene>\nThis happened between game nights, played out in writing. Each line is who spoke or wrote, then what they said or did.\n${notes.text.slice(0, 20_000)}\n</between_sessions_scene>`
+        : `<session_notes>\n${notes.text}\n</session_notes>`,
+      between.length && `<after_the_session>\nThese scenes happened after this session, before the next one. Weave them in briefly near the end of the chapter, as quieter moments:\n${between.map((b) => b.text).join('\n\n')}\n</after_the_session>`,
       cast && `<people_and_places>\n${cast}\n</people_and_places>`,
       diary.length && `<player_diaries>\n${diary.map((d) => `${d.characterName || d.userName} wrote${d.title ? ` ("${d.title}")` : ''}:\n${d.body.slice(0, 4000)}`).join('\n\n')}\n</player_diaries>`,
       rec?.transcript && `<table_transcript>\nA rough automatic transcript of what was said at the table (may contain mistakes and out-of-game chatter; use it only for flavour and dialogue that fits the notes):\n${String(rec.transcript).slice(-20_000)}\n</table_transcript>`,
       previous?.body && `<previous_chapter title="${String(previous.title).replace(/"/g, '')}">\n…${String(previous.body).slice(-2500)}\n</previous_chapter>\nPick up naturally from where the previous chapter left off.`,
       existing?.body && `<current_draft>\n${String(existing.body).slice(0, 12_000)}\n</current_draft>\nRewrite this chapter, keeping what works.`,
       extra && `<dm_wishes>\n${extra}\n</dm_wishes>`,
-      `Write this session as a chapter of ${length}.`,
+      scene ? `Write this scene as a short interlude chapter of ${length === LENGTHS.long ? LENGTHS.medium : LENGTHS.short}, keeping the best lines of dialogue.` : `Write this session as a chapter of ${length}.`,
     ].filter(Boolean).join('\n\n');
 
     const text = await write(SYSTEM, prompt, { schema: CHAPTER_SCHEMA as unknown as Record<string, unknown>, maxTokens: 9000 });
@@ -209,17 +222,17 @@ story.post(
 
     let id = existing?.id;
     if (existing) {
-      await run('UPDATE chapters SET title = ?, body = ?, session_id = ?, updated_at = ? WHERE id = ?', title, body, sid, now(), id);
+      await run('UPDATE chapters SET title = ?, body = ?, session_id = ?, updated_at = ? WHERE id = ?', title, body, sid ?? null, now(), id);
     } else {
       id = newId();
       // Keep chapters in session order where we can.
-      const num = Number(notes.data.number) || 0;
+      const num = (Number(notes.data.number) || 0) + (notes.data.half ? 0.5 : 0);
       const later = num ? await all(`SELECT c.id, c.position, r.data FROM chapters c LEFT JOIN records r ON r.id = c.session_id WHERE c.campaign_id = ? ORDER BY c.position`, m.campaign_id) : [];
       const after = later.find((c) => (Number(parseJson<any>(c.data, {}).number) || 0) > num);
       const position = after ? Number(after.position) : await nextPosition(m.campaign_id);
       await tx(async () => {
         if (after) await run('UPDATE chapters SET position = position + 1 WHERE campaign_id = ? AND position >= ?', m.campaign_id, position);
-        await run('INSERT INTO chapters (id, campaign_id, session_id, position, title, body, published) VALUES (?, ?, ?, ?, ?, ?, false)', id, m.campaign_id, sid, position, title, body);
+        await run('INSERT INTO chapters (id, campaign_id, session_id, position, title, body, published) VALUES (?, ?, ?, ?, ?, ?, false)', id, m.campaign_id, sid ?? null, position, title, body);
       });
     }
     changed(m.campaign_id);
@@ -267,3 +280,116 @@ for (const [ext, make, mime] of [
     }),
   );
 }
+
+// ---------- printed book (print-on-demand paperback) ----------
+
+interface PrintJob { book: Book; opts: PrintOptions; details: CampaignDetails }
+
+async function printJob(req: any): Promise<PrintJob> {
+  const m = await requireMember(req);
+  const includeDrafts = m.role === 'dm' && req.query.drafts === '1';
+  const book = await buildBook(m.campaign_id, includeDrafts);
+  const c = await one('SELECT details FROM campaigns WHERE id = ?', m.campaign_id);
+  const details = parseJson<CampaignDetails>(c.details, {});
+  const people = await all(
+    `SELECT u.display_name, m.role, (ch.data::json)->>'name' AS character FROM members m JOIN users u ON u.id = m.user_id
+       LEFT JOIN characters ch ON ch.id = m.character_id WHERE m.campaign_id = ? ORDER BY m.role, m.joined_at`, m.campaign_id,
+  );
+  const trim: Trim = isTrim(req.query.trim) ? req.query.trim : isTrim(details.printTrim) ? details.printTrim : '6x9';
+  const paper: Paper = req.query.paper === 'white' || req.query.paper === 'cream' ? req.query.paper : details.printPaper === 'white' ? 'white' : 'cream';
+  return {
+    book,
+    details,
+    opts: {
+      trim,
+      paper,
+      blurb: details.storyBlurb,
+      people: people.map((p) => (p.role === 'dm' ? `${p.display_name} (storyteller)` : p.character ? `${p.character} (${p.display_name})` : p.display_name)),
+    },
+  };
+}
+
+// Laying out a long book takes a few seconds, so remember the last few results.
+const printCache = new Map<string, { at: number; bytes: Uint8Array; pages: number }>();
+async function interiorFor(job: PrintJob) {
+  const key = createHash('sha1').update(JSON.stringify({ t: job.book.title, s: job.book.subtitle, a: job.book.author, c: job.book.chapters, trim: job.opts.trim })).digest('hex');
+  const hit = printCache.get(key);
+  if (hit && Date.now() - hit.at < 15 * 60_000) return hit;
+  const out = { at: Date.now(), ...(await printInterior(job.book, job.opts)) };
+  printCache.set(key, out);
+  while (printCache.size > 6) printCache.delete(printCache.keys().next().value!);
+  return out;
+}
+
+function sendPdf(res: any, bytes: Uint8Array, name: string) {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(Buffer.from(bytes));
+}
+
+const printLimit = (userId: string) => {
+  if (!rateLimit(`print:${userId}`, 30, 60 * 60_000)) fail(429, 'That is a lot of printing! Try again in a little while.');
+};
+
+/** Page count, spine and cover size, and anything worth knowing before ordering. */
+story.get(
+  '/campaigns/:id/storybook-print',
+  h(async (req) => {
+    const job = await printJob(req);
+    printLimit(req.user!.id);
+    const { pages } = await interiorFor(job);
+    const size = coverSize(job.opts.trim, job.opts.paper, pages);
+    const notes: string[] = [];
+    const words = job.book.chapters.reduce((n, c) => n + (c.body.trim() ? c.body.trim().split(/\s+/).length : 0), 0);
+    if (words < 6000) notes.push('Printers need at least 24 pages, so short books get a few blank pages at the end.');
+    if (!job.book.cover) notes.push('No cover picture is chosen, so the front cover is plain. Pick one in Book settings.');
+    else if (!/^image\/(jpeg|png)$/.test(job.book.cover.mime)) notes.push('The cover picture is in a format the printer file can’t use, so the front cover is plain. Pick a different picture.');
+    else notes.push('Gallery pictures are a little under print sharpness (about 170 dots per inch at this size). They print fine, just slightly soft; Amazon may mention it when you upload.');
+    if (!job.opts.blurb) notes.push('The back cover has no blurb yet. Add one in Book settings (the AI can write it).');
+    if (!size.spineText) notes.push('Books under 80 pages are too thin for writing on the spine, so the spine is plain.');
+    if (pages > 700) notes.push('Very long books can be too thick for some printers (Amazon allows up to about 800 pages).');
+    return {
+      pages, words, trim: job.opts.trim, trimLabel: TRIMS[job.opts.trim].label, paper: job.opts.paper,
+      cover: { width: Math.round(size.widthIn * 1000) / 1000, height: size.heightIn, spine: Math.round(size.spineIn * 1000) / 1000 },
+      notes,
+    };
+  }),
+);
+
+story.get(
+  '/campaigns/:id/storybook-interior.pdf',
+  h(async (req, res) => {
+    const job = await printJob(req);
+    printLimit(req.user!.id);
+    const { bytes } = await interiorFor(job);
+    sendPdf(res, bytes, fileName(`${job.book.title} - inside pages ${job.opts.trim}`, 'pdf'));
+  }),
+);
+
+story.get(
+  '/campaigns/:id/storybook-cover.pdf',
+  h(async (req, res) => {
+    const job = await printJob(req);
+    printLimit(req.user!.id);
+    const { pages } = await interiorFor(job);
+    sendPdf(res, await printCover(job.book, job.opts, pages), fileName(`${job.book.title} - cover ${job.opts.trim} ${job.opts.paper} ${pages}pp`, 'pdf'));
+  }),
+);
+
+const BLURB_SYSTEM = `You write the back-cover blurb for a novel that a group of friends made from their Dungeons & Dragons campaign. Write 80 to 140 words: an enticing hook in the present tense that introduces the heroes and the trouble they face, without spoiling the ending. Warm and witty, like a cosy fantasy novel. Plain text, one to three short paragraphs, no headings, no quotes around it.`;
+
+story.post(
+  '/campaigns/:id/storybook/blurb',
+  h(async (req) => {
+    const m = await requireDm(req);
+    limit(m.user_id);
+    const chapters = await chaptersFor(m.campaign_id, true);
+    if (!chapters.length) fail(400, 'Write a chapter first.');
+    // The start of the story plus a little of each chapter gives the AI the shape of the book.
+    const excerpt = chapters.map((c, i) => `Chapter ${i + 1}: ${c.title}\n${c.body.slice(0, i === 0 ? 3000 : 700)}`).join('\n\n').slice(0, 24_000);
+    const prompt = `${await campaignContext(m.campaign_id)}\n\n<book>\n${excerpt}\n</book>\n\nWrite the back-cover blurb.`;
+    const blurb = (await write(BLURB_SYSTEM, prompt, { maxTokens: 800 })).trim().replace(/^["“]|["”]$/g, '').slice(0, 1500);
+    return { blurb };
+  }),
+);

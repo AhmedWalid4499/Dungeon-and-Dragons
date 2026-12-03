@@ -124,6 +124,9 @@ export function cleanDetails(input: unknown): CampaignDetails {
     storyStyle: str(d.storyStyle, 600),
     artStyle: str(d.artStyle, 600),
     storyCover: str(d.storyCover, 40),
+    storyBlurb: str(d.storyBlurb, 1500),
+    printTrim: ['5x8', '5.5x8.5', '6x9'].includes(String(d.printTrim)) ? String(d.printTrim) : '',
+    printPaper: d.printPaper === 'white' ? 'white' : d.printPaper === 'cream' ? 'cream' : '',
   };
 }
 

@@ -139,6 +139,7 @@
 }
 /* Room for the phone's home bar under fixed bars. */
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
 
 /* ---------- printing (character sheet PDF) ---------- */
 @media print {

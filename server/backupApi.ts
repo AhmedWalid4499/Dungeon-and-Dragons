@@ -7,7 +7,7 @@ import { ART_KINDS } from '../shared/types';
 
 /**
  * Campaign backups: one JSON file with the campaign's notes, maps, handouts, Storybook,
- * art gallery and images (players' private notebooks are left out on purpose),
+ * art gallery, between-session scenes and images (players' private notebooks are left out on purpose),
  * which can be imported again as a brand-new campaign (players re-join with the new code).
  */
 export const backup = Router();
@@ -26,6 +26,8 @@ backup.get(
     const images = await all('SELECT id, mime, kind, bytes FROM images WHERE campaign_id = ?', c.id);
     const chapters = await all('SELECT title, body, published, session_id FROM chapters WHERE campaign_id = ? ORDER BY position', c.id);
     const art = await all('SELECT id, image_id, kind, title, prompt, created_at FROM art WHERE campaign_id = ? ORDER BY created_at', c.id);
+    const sceneRows = await all('SELECT id, kind, title, setting, participants, status, session_id FROM scenes WHERE campaign_id = ? ORDER BY created_at', c.id);
+    const scenePosts = await all('SELECT p.scene_id, p.speaker, p.npc, p.body, p.created_at FROM scene_posts p JOIN scenes s ON s.id = p.scene_id WHERE s.campaign_id = ? ORDER BY p.created_at, p.id', c.id);
     const party = await all(
       `SELECT u.display_name, ch.data FROM members m JOIN users u ON u.id = m.user_id
        LEFT JOIN characters ch ON ch.id = m.character_id WHERE m.campaign_id = ? AND m.role = 'player'`, c.id,
@@ -40,6 +42,10 @@ backup.get(
       handouts: handouts.map((r) => ({ title: r.title, body: r.body, imageId: r.image_id, shared: parseJson<unknown>(r.shared_with, []) === 'all', createdAt: r.created_at })),
       chapters: chapters.map((r) => ({ title: r.title, body: r.body, published: !!r.published, sessionId: r.session_id })),
       art: art.map((r) => ({ id: r.id, imageId: r.image_id, kind: r.kind, title: r.title, prompt: r.prompt, createdAt: r.created_at })),
+      scenes: sceneRows.map((r) => ({
+        kind: r.kind, title: r.title, setting: r.setting, shared: parseJson<unknown>(r.participants, 'all') === 'all', status: r.status, sessionId: r.session_id,
+        posts: scenePosts.filter((p) => p.scene_id === r.id).map((p) => ({ speaker: p.speaker, npc: !!p.npc, body: p.body, createdAt: p.created_at })),
+      })),
       images: images.map((r) => ({ id: r.id, mime: r.mime, kind: r.kind, data: Buffer.from(r.bytes).toString('base64') })),
       // For the record only: characters belong to their players and are not restored on import.
       party: party.map((p) => ({ player: p.display_name, character: p.data ? parseJson(p.data, null) : null })),
@@ -89,7 +95,7 @@ backup.post(
     }
 
     let activeMap: string | null = null;
-    const counts = { records: 0, maps: 0, handouts: 0, images: imgs.length, chapters: 0, art: 0 };
+    const counts = { records: 0, maps: 0, handouts: 0, images: imgs.length, chapters: 0, art: 0, scenes: 0 };
     const recordIds = new Map<string, string>();
     const artIds = new Map<string, string>();
     await tx(async () => {
@@ -138,6 +144,21 @@ backup.post(
         artIds.set(String(a.id), aid);
         await run('INSERT INTO art (id, campaign_id, user_id, image_id, kind, title, prompt) VALUES (?, ?, ?, ?, ?, ?, ?)', aid, id, user.id, img, a.kind, str(a.title, 120) || 'Picture', str(a.prompt, 1500));
         counts.art++;
+      }
+      for (const sc of (Array.isArray(file.scenes) ? file.scenes : []).slice(0, 300)) {
+        const title = isObj(sc) ? str(sc.title, 120) : '';
+        if (!title) continue;
+        const sid = newId();
+        // Private scenes come back visible to the DM only: their players aren't in the new campaign yet.
+        await run('INSERT INTO scenes (id, campaign_id, created_by, kind, title, setting, participants, status, session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          sid, id, user.id, sc.kind === 'letter' ? 'letter' : 'scene', title, str(sc.setting, 1500), JSON.stringify(sc.shared ? 'all' : []),
+          sc.status === 'closed' ? 'closed' : 'open', recordIds.get(String(sc.sessionId)) ?? null);
+        for (const p of (Array.isArray(sc.posts) ? sc.posts : []).slice(0, 500)) {
+          if (!isObj(p) || typeof p.body !== 'string' || !p.body.trim()) continue;
+          await run('INSERT INTO scene_posts (id, scene_id, user_id, speaker, npc, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            newId(), sid, user.id, str(p.speaker, 60), p.npc === true, p.body.slice(0, 4000), str(p.createdAt, 40) || new Date().toISOString());
+        }
+        counts.scenes++;
       }
       // The Storybook cover points at a picture in the gallery.
       const details = cleanDetails(file.campaign.details);

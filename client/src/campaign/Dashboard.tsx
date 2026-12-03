@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  BookOpen, CalendarClock, Coins, Copy, Crown, Lock, MapPin, ScrollText, Shield, Spline, Star, Swords, TrendingUp, UserRound, Users,
+  BookOpen, CalendarClock, ClipboardList, Coins, Copy, Crown, Lock, MapPin, ScrollText, Shield, Spline, Star, Swords, TrendingUp, UserRound, Users,
 } from 'lucide-react';
 import { useCombat, useRecords } from '../lib/queries';
 import { formatDate, formatDateTime, relativeDay } from '../lib/format';
@@ -75,6 +75,9 @@ export default function Dashboard() {
           {d.adventure && <span className="flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" />{d.adventure}</span>}
           <span className="flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5" />Next session: {d.nextSession ? formatDateTime(d.nextSession) : 'not set'}</span>
         </p>
+        <Link to={`${base}/prep`} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-b from-gold-soft to-gold px-4 text-sm font-semibold text-[#1b1305] shadow-[0_8px_24px_-10px_rgba(233,180,76,0.7)] transition hover:brightness-110">
+          <ClipboardList className="h-4 w-4" />Prep my next session
+        </Link>
       </div>
 
       {combat?.active && (

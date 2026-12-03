@@ -12,6 +12,7 @@ import {
   ABILITIES, ABILITY_NAMES, CLASSES, CLASS_NAMES, CONDITIONS, SKILLS, SKILL_KEYS, SPECIES_NAMES, BACKGROUND_NAMES, ALIGNMENTS,
   fmtMod, mod, profBonus, spellSlotsFor, type Ability, type Skill,
 } from '@shared/rules';
+import { CLASS_FEATURES, asiLevels, featurePlain, levelChoices } from '@shared/guide';
 import { abilityMod, initiativeOf, passivePerception, saveBonus, skillBonus, spellAttack, spellSaveDc } from '@shared/character';
 import { d20Expr, roll as localRoll } from '@shared/dice';
 import type { Character, CharacterData, SrdItem } from '@shared/types';
@@ -749,13 +750,36 @@ function LevelUpModal({ open, onClose, d, patch }: { open: boolean; onClose: () 
   const newSlots = spellSlotsFor(d.className, next);
   const slotChange = newSlots.map((n, i) => n - (oldSlots[i] ?? 0)).map((n, i) => (n > 0 ? `+${n} level-${i + 1}` : null)).filter(Boolean);
   const pbUp = profBonus(next) > profBonus(d.level);
+  const gained = (CLASS_FEATURES[d.className]?.[next] ?? []).filter((f) => !/ Subclass$/.test(f));
+  const choices = cls ? levelChoices(d.className, cls.primary, next) : [];
+  const isAsi = asiLevels(d.className).includes(next) || next === 19;
+  const best = ABILITIES.reduce((a, b) => (d.abilities[b] > d.abilities[a] ? b : a), ABILITIES[0]);
+  const [asi, setAsi] = useState<'two' | 'split' | 'feat'>('two');
+  const [a1, setA1] = useState<Ability>(best);
+  const [a2, setA2] = useState<Ability>('con');
+  const [addFeatures, setAddFeatures] = useState(true);
 
   useEffect(() => {
-    if (open) { setRolled(null); setMethod('average'); setSubclass(d.subclass || ''); }
-  }, [open, d.subclass]);
+    if (open) { setRolled(null); setMethod('average'); setSubclass(d.subclass || ''); setAsi('two'); setA1(best); setA2(best === 'con' ? 'dex' : 'con'); setAddFeatures(true); }
+  }, [open, d.subclass]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function apply() {
-    patch({ level: next, maxHp: d.maxHp + gain, hp: d.hp + gain, ...(next >= 3 ? { subclass: subclass || cls?.subclass } : {}) });
+    const abilities = { ...d.abilities };
+    if (isAsi && asi !== 'feat') {
+      if (asi === 'two') abilities[a1] = Math.min(20, abilities[a1] + 2);
+      else { abilities[a1] = Math.min(20, abilities[a1] + 1); abilities[a2] = Math.min(20, abilities[a2] + 1); }
+    }
+    const have = new Set(d.features.map((f) => f.name.toLowerCase()));
+    const add = addFeatures
+      ? gained.filter((f) => f !== 'Subclass feature' && !have.has(f.toLowerCase())).map((f) => ({ id: uid(), name: f, source: `${d.className} ${next}`, text: featurePlain(f) }))
+      : [];
+    const conUp = abilities.con !== d.abilities.con && mod(abilities.con) > conMod;
+    const extraHp = conUp ? next : 0; // a higher Constitution modifier adds 1 HP per level, retroactively
+    patch({
+      level: next, maxHp: d.maxHp + gain + extraHp, hp: d.hp + gain + extraHp, abilities,
+      features: [...d.features, ...add],
+      ...(next >= 3 ? { subclass: subclass || cls?.subclass } : {}),
+    });
     toast.success(`${d.name} reached level ${next}! 🎉`);
     onClose();
   }
@@ -769,17 +793,63 @@ function LevelUpModal({ open, onClose, d, patch }: { open: boolean; onClose: () 
           {method === 'roll' && rolled != null && (
             <p className="mt-2 text-sm text-muted">Rolled <span className="font-semibold text-ink">{rolled}</span> {fmtMod(conMod)} CON = <span className="font-semibold text-ok">+{gain} HP</span> <button className="ml-2 cursor-pointer text-gold hover:underline" onClick={() => setRolled(localRoll(`1d${die}`)!.total)}>reroll</button></p>
           )}
+          <p className="mt-1.5 text-xs text-faint">Not sure? Take the average. It is never unlucky.</p>
         </div>
         <ul className="space-y-2 text-sm">
           <li className="flex items-center gap-2"><Heart className="h-4 w-4 text-bad" />Max HP {d.maxHp} → <span className="font-semibold">{d.maxHp + gain}</span></li>
-          {pbUp && <li className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-gold" />Proficiency bonus becomes {fmtMod(profBonus(next))}</li>}
+          {pbUp && <li className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-gold" />Proficiency bonus becomes {fmtMod(profBonus(next))}: your trained skills, saves and attacks all get +1</li>}
           {slotChange.length > 0 && <li className="flex items-center gap-2"><Wand2 className="h-4 w-4 text-arcane" />Spell slots: {slotChange.join(', ')}</li>}
-          {[4, 8, 12, 16, 19].includes(next) && <li className="flex items-center gap-2"><Star className="h-4 w-4 text-gold" />Ability Score Improvement or feat. Update scores on the sheet.</li>}
         </ul>
-        {next === 3 && (
-          <Field label="Choose a subclass"><Input value={subclass} onChange={(e) => setSubclass(e.target.value)} placeholder={cls?.subclass} /></Field>
+
+        {gained.length > 0 && (
+          <div>
+            <span className="label">What you gain</span>
+            <ul className="space-y-2">
+              {gained.map((f, i) => (
+                <li key={i} className="rounded-xl border border-line bg-surface-2/60 p-3 text-sm">
+                  <span className="font-semibold">{f === 'Subclass feature' ? `${subclass || d.subclass || 'Subclass'} feature` : f}</span>
+                  {featurePlain(f) && <span className="mt-0.5 block text-muted">{featurePlain(f)}</span>}
+                </li>
+              ))}
+            </ul>
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted">
+              <input type="checkbox" checked={addFeatures} onChange={(e) => setAddFeatures(e.target.checked)} className="h-4 w-4 accent-gold" />
+              Add these to my Features tab
+            </label>
+          </div>
         )}
-        <p className="text-xs text-faint">Check your class's new features for level {next} and add them on the Features tab.</p>
+
+        {choices.length > 0 && (
+          <div>
+            <span className="label">What to pick</span>
+            <ul className="space-y-1.5 text-sm">{choices.map((c, i) => <li key={i} className="flex gap-2"><Star className="mt-0.5 h-4 w-4 shrink-0 text-gold" />{c}</li>)}</ul>
+          </div>
+        )}
+
+        {next === 3 && (
+          <Field label="Your subclass" hint={`The free rules include ${cls?.subclass}. Your DM may allow others.`}><Input value={subclass} onChange={(e) => setSubclass(e.target.value)} placeholder={cls?.subclass} /></Field>
+        )}
+
+        {isAsi && (
+          <div className="rounded-xl border border-gold/30 bg-gold/[0.05] p-3">
+            <span className="label">{next === 19 ? 'Epic Boon or ability increase' : 'Ability Score Improvement'}</span>
+            <Segmented size="sm" value={asi} onChange={setAsi} options={[{ value: 'two', label: '+2 to one' }, { value: 'split', label: '+1 to two' }, { value: 'feat', label: 'A feat instead' }]} />
+            {asi === 'feat' ? (
+              <p className="mt-2 text-xs text-muted">Add the feat on the Features tab after levelling up.</p>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Select value={a1} onChange={(e) => setA1(e.target.value as Ability)} aria-label="First ability">
+                  {ABILITIES.map((a) => <option key={a} value={a} disabled={d.abilities[a] >= 20}>{ABILITY_NAMES[a]} {d.abilities[a]}</option>)}
+                </Select>
+                {asi === 'split' && (
+                  <Select value={a2} onChange={(e) => setA2(e.target.value as Ability)} aria-label="Second ability">
+                    {ABILITIES.filter((a) => a !== a1).map((a) => <option key={a} value={a} disabled={d.abilities[a] >= 20}>{ABILITY_NAMES[a]} {d.abilities[a]}</option>)}
+                  </Select>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={apply}>Level up</Button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EyeOff, MessagesSquare, Mic, Music, Pause, Play, VenetianMask } from 'lucide-react';
+import { EyeOff, MessagesSquare, Mic, Music, Pause, Play, Sparkles, VenetianMask } from 'lucide-react';
+import { AskSheet, type AskAnswer } from './AskSheet';
 import { MoodPicker } from '../components/AmbienceControls';
 import { useFeed, useRecordsOf } from '../lib/queries';
 import { clipUrl, playClip, stopClip, usePlayingClip } from '../lib/voice';
@@ -19,7 +20,8 @@ export default function TablePanel() {
   const mine = campaign.members.find((m) => m.userId === me.id);
   const [to, setTo] = useState('');
   const [filter, setFilter] = useState<'all' | 'whispers'>('all');
-  const [speaking, setSpeaking] = useState(false);
+  const [speaking, setSpeaking] = useState<false | true | AskAnswer>(false);
+  const [asking, setAsking] = useState(false);
   const [moods, setMoods] = useState(false);
   const { data: npcs } = useRecordsOf(campaign.id, 'npc');
   const targets = isDm
@@ -43,6 +45,12 @@ export default function TablePanel() {
               className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase touch:px-2.5 touch:py-1.5', filter === 'whispers' ? 'border-whisper/50 bg-whisper/15 text-whisper' : 'border-line text-faint hover:text-muted')}>
               <VenetianMask className="h-3 w-3" />Whispers
             </button>
+            {isDm && (
+              <button onClick={() => setAsking(true)} title="Ask the AI: rules, names, ideas, what an NPC would say"
+                className="flex cursor-pointer items-center gap-1 rounded-full border border-arcane/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-arcane hover:bg-arcane/10 touch:px-2.5 touch:py-1.5">
+                <Sparkles className="h-3 w-3" />Ask
+              </button>
+            )}
             {isDm && (
               <button onClick={() => setMoods(true)} title="Background sound for the table"
                 className="flex cursor-pointer items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase text-muted hover:text-ink touch:px-2.5 touch:py-1.5">
@@ -83,8 +91,11 @@ export default function TablePanel() {
       </div>
       {speaking && (
         <VoiceComposer open onClose={() => setSpeaking(false)} campaignId={campaign.id} isDm={isDm}
-          defaultSpeaker={isDm ? undefined : mine?.character?.name} npcs={npcs ?? []} />
+          defaultSpeaker={typeof speaking === 'object' ? speaking.speaker : isDm ? undefined : mine?.character?.name}
+          defaultText={typeof speaking === 'object' ? speaking.line : undefined} defaultStyle={typeof speaking === 'object' ? speaking.voiceStyle : undefined}
+          npcs={npcs ?? []} />
       )}
+      {isDm && asking && <AskSheet open onClose={() => setAsking(false)} campaignId={campaign.id} npcs={npcs ?? []} onSpeak={(a) => { setAsking(false); setSpeaking(a); }} />}
       {isDm && moods && <MoodPicker campaign={campaign} open onClose={() => setMoods(false)} />}
     </div>
   );

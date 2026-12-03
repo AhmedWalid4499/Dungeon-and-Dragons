@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
   ArrowLeft, BookOpen, CalendarDays, FileText, Megaphone, Coins, Copy, Crown, Dices, LayoutDashboard, Map, Menu, PanelRightClose, PanelRightOpen, ScrollText, Settings,
   Shield, Skull, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles, Grid3x3, WandSparkles, FlaskConical,
-  BookOpenText, NotebookPen, Palette, Mic,
+  BookOpenText, NotebookPen, Palette, Mic, ClipboardList, Drama, Gift,
 } from 'lucide-react';
 import { useCampaign, useCombat, useMe } from '../lib/queries';
 import { useCampaignLive } from '../lib/live';
@@ -35,6 +35,9 @@ const NotebookPage = lazy(() => import('./NotebookPage'));
 const StorybookPage = lazy(() => import('./StorybookPage'));
 const ArtPage = lazy(() => import('./ArtPage'));
 const RecorderPage = lazy(() => import('./RecorderPage'));
+const PrepPage = lazy(() => import('./PrepPage'));
+const ScenesPage = lazy(() => import('./ScenesPage'));
+const WrappedPage = lazy(() => import('./WrappedPage'));
 import TablePanel from './TablePanel';
 import ChooseCharacter from './ChooseCharacter';
 import { CharacterSheet } from '../components/CharacterSheet';
@@ -79,7 +82,8 @@ function useNav() {
   return isDm
     ? [
         { to: '', label: 'Dashboard', icon: LayoutDashboard, end: true },
-        { section: 'Play', to: 'combat', label: 'Combat', icon: Swords },
+        { section: 'Play', to: 'prep', label: 'Prep next session', icon: ClipboardList },
+        { to: 'combat', label: 'Combat', icon: Swords },
         { to: 'map', label: 'Battle maps', icon: Grid3x3 },
         { to: 'monsters', label: 'Monsters', icon: Skull },
         { to: 'recorder', label: 'Record session', icon: Mic },
@@ -87,7 +91,9 @@ function useNav() {
         { section: 'Story', to: 'sessions', label: 'Session log', icon: ScrollText },
         { to: 'storybook', label: 'Storybook', icon: BookOpenText },
         { to: 'notebook', label: 'Notebook', icon: NotebookPen },
+        { to: 'scenes', label: 'Between sessions', icon: Drama },
         { to: 'art', label: 'Art gallery', icon: Palette },
+        { to: 'wrapped', label: 'Wrapped', icon: Gift },
         { to: 'handouts', label: 'Handouts', icon: FileText },
         { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
@@ -111,7 +117,9 @@ function useNav() {
         { section: 'Story', to: 'sessions', label: 'Journal', icon: ScrollText },
         { to: 'storybook', label: 'Storybook', icon: BookOpenText },
         { to: 'notebook', label: 'Notebook & diary', icon: NotebookPen },
+        { to: 'scenes', label: 'Between sessions', icon: Drama },
         { to: 'art', label: 'Art gallery', icon: Palette },
+        { to: 'wrapped', label: 'Wrapped', icon: Gift },
         { to: 'handouts', label: 'Handouts', icon: FileText },
         { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
@@ -136,6 +144,8 @@ function Layout() {
   useEffect(() => { try { localStorage.setItem('qk.panel', panel ? 'open' : 'closed'); } catch { /* ignore */ } }, [panel]);
   const mine = campaign.members.find((m) => m.userId === me.id);
   const fullBleed = /\/map\/?$/.test(location.pathname);
+  // Pages with their own message box at the bottom (a scene) don't get the floating dice button.
+  const ownComposer = /\/scenes\/[^/]+\/?$/.test(location.pathname);
   const [moodPicker, setMoodPicker] = useState(false);
   useAmbienceSync(campaign.ambience);
 
@@ -197,7 +207,11 @@ function Layout() {
                 <Route path="notebook" element={<NotebookPage />} />
                 <Route path="storybook" element={<StorybookPage />} />
                 <Route path="art" element={<ArtPage />} />
+                <Route path="scenes" element={<ScenesPage />} />
+                <Route path="scenes/:sceneId" element={<ScenesPage />} />
+                <Route path="wrapped" element={<WrappedPage />} />
                 {isDm && <Route path="recorder" element={<RecorderPage />} />}
+                {isDm && <Route path="prep" element={<PrepPage />} />}
                 <Route path="me" element={mine?.character ? <CharacterSheet characterId={mine.character.id} /> : <p className="text-muted">Choose a character first.</p>} />
                 <Route path="character/:cid" element={<MemberSheet />} />
                 <Route path="*" element={<p className="text-muted">Page not found.</p>} />
@@ -232,7 +246,7 @@ function Layout() {
       </AnimatePresence>
       <AmbiencePill campaign={campaign} isDm={isDm} onPick={() => setMoodPicker(true)} />
       {isDm && <MoodPicker campaign={campaign} open={moodPicker} onClose={() => setMoodPicker(false)} />}
-      {!mobileTable && !fullBleed && (
+      {!mobileTable && !fullBleed && !ownComposer && (
         <button onClick={() => setMobileTable(true)} aria-label="Dice and chat"
           className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 grid h-14 w-14 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-gold-soft to-gold text-[#1b1305] shadow-[0_10px_30px_-8px_rgba(233,180,76,0.7)] transition hover:scale-105 xl:hidden">
           <Dices className="h-6 w-6" />

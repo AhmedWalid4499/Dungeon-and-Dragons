@@ -368,6 +368,56 @@ CREATE TABLE IF NOT EXISTS recordings (
 CREATE INDEX IF NOT EXISTS recordings_campaign ON recordings (campaign_id, created_at);
 
 ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS ambience TEXT;
+
+CREATE TABLE IF NOT EXISTS preps (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  session_number INTEGER,
+  wishes TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS preps_campaign ON preps (campaign_id, created_at);
+
+CREATE TABLE IF NOT EXISTS scenes (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  created_by TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'scene',
+  title TEXT NOT NULL,
+  setting TEXT NOT NULL DEFAULT '',
+  participants TEXT NOT NULL DEFAULT '"all"',
+  status TEXT NOT NULL DEFAULT 'open',
+  session_id TEXT,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS scenes_campaign ON scenes (campaign_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS scene_posts (
+  id TEXT PRIMARY KEY,
+  scene_id TEXT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  speaker TEXT NOT NULL DEFAULT '',
+  npc BOOLEAN NOT NULL DEFAULT false,
+  body TEXT NOT NULL,
+  voice TEXT,
+  audio_mime TEXT,
+  audio BYTEA,
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS scene_posts_scene ON scene_posts (scene_id, created_at);
+
+CREATE TABLE IF NOT EXISTS wrapped (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS wrapped_campaign ON wrapped (campaign_id, created_at);
 `;
 
 export async function initDb() {
