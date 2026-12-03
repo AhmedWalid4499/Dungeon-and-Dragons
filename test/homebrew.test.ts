@@ -115,9 +115,13 @@ for (const mode of ['realtime', 'fallback'] as const) {
     let campaignId = '';
     before(async () => {
       openai = await fakeOpenAi({ realtime: mode === 'realtime' ? 'ok' : 'fail' });
-      srv = await startServer({ OPENAI_API_KEY: 'test-key', OPENAI_BASE_URL: openai.url });
+      // The DM is a site admin (so they can read the Errors page), even on a shared CI database.
+      const dmName = `voicedm${Math.random().toString(36).slice(2, 8)}`;
+      srv = await startServer({ OPENAI_API_KEY: 'test-key', OPENAI_BASE_URL: openai.url, ADMIN_USERNAMES: dmName });
       DM = new Client(srv.base); PLAYER = new Client(srv.base); STRANGER = new Client(srv.base);
-      await DM.register('Dm'); await PLAYER.register('Player'); await STRANGER.register('Stranger');
+      const reg = await DM.post('/auth/register', { username: dmName, password: 'correct horse battery', displayName: 'Dm' });
+      assert.equal(reg.status, 200, JSON.stringify(reg.data));
+      await PLAYER.register('Player'); await STRANGER.register('Stranger');
       const c = await DM.post('/campaigns', { name: 'Voices' });
       campaignId = c.data.id;
       await PLAYER.post('/campaigns/join', { code: c.data.code });
@@ -151,6 +155,9 @@ for (const mode of ['realtime', 'fallback'] as const) {
         const sent = openai.seen.speech.at(-1);
         assert.equal(sent.voice, 'coral');
         assert.equal(sent.input, 'Welcome to Wisteria Lane, dearie.');
+        // Falling back is flagged to the site admin (the first account) before the old endpoint shuts down.
+        const errors = await DM.get('/admin/errors');
+        assert.match(JSON.stringify(errors.data), /old speech service/);
       }
       const outsider = await fetch(`${srv.base}/api/campaigns/${campaignId}/voice/${clip}`, { headers: { cookie: STRANGER.cookie } });
       assert.equal(outsider.status, 404);

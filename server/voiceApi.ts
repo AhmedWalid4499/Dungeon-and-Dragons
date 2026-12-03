@@ -175,11 +175,21 @@ export async function synthesize(text: string, voiceId: string, style: string): 
   } catch (e) {
     // A rejected key or empty wallet won't be fixed by the other endpoint.
     if (mode === 'realtime' || (e instanceof VoiceError && (e.status === 503 || e.status === 429))) throw e;
+    let out: Audio;
     try {
-      return await viaSpeech(text, voiceId, style);
+      out = await viaSpeech(text, voiceId, style);
     } catch {
       throw e;
     }
+    // It worked, but only through the endpoint OpenAI switches off on 6 Jan 2027: tell the admins now.
+    const why = e instanceof VoiceError ? `${e.message} ${e.detail}` : String((e as Error)?.message ?? e);
+    console.warn('AI voice: Realtime API failed, used the old speech endpoint instead:', why);
+    void reportError({
+      source: 'server',
+      message: 'AI voices are using OpenAI’s old speech service because the Realtime API failed. The old service stops working on 6 January 2027, so this needs fixing before then.',
+      path: `voice fallback: ${why}`.slice(0, 300),
+    });
+    return out;
   }
 }
 
