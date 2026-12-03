@@ -4,12 +4,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Check, Dices, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Dices, Lightbulb, Sparkles, Wand2 } from 'lucide-react';
 import {
   ABILITIES, ABILITY_NAMES, ALIGNMENTS, BACKGROUNDS, CLASSES, POINT_BUY_BUDGET, POINT_BUY_COST, SKILLS, SKILL_KEYS, SPECIES,
   STANDARD_ARRAY, fmtMod, hpForLevel, mod, profBonus, type Ability, type Skill,
 } from '@shared/rules';
 import { blankCharacter, TOKEN_COLORS } from '@shared/character';
+import { ABILITY_PLAIN, CLASS_GUIDE, CLASS_QUIZ, COMPLEXITY_LABEL, STEP_HELP, rankClasses } from '@shared/guide';
 import { uid as uidSafe } from '../lib/format';
 import { roll } from '@shared/dice';
 import { api, errMsg } from '../lib/api';
@@ -202,15 +203,26 @@ export default function CharacterWizard() {
         ))}
       </ol>
 
+      <p className="mb-5 flex gap-2 rounded-xl border border-line bg-surface/60 px-4 py-3 text-sm text-muted">
+        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-gold" />{STEP_HELP[step]}
+      </p>
+
       <AnimatePresence mode="wait" custom={dir}>
         <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -30 }} transition={{ duration: 0.22 }}>
           {step === 0 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {Object.values(CLASSES).map((c) => (
-                <ChoiceCard key={c.name} active={className === c.name} onClick={() => pickClass(c.name)} icon={c.icon} title={c.name} body={c.blurb}
-                  meta={[`d${c.hitDie} hit die`, c.primary, c.caster !== 'none' ? 'Spellcaster' : 'Martial']} />
-              ))}
-              <MakeOwn kind="class" label="Make your own class" />
+            <div className="space-y-4">
+              <ClassQuiz onPick={pickClass} picked={className} />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.values(CLASSES).map((c) => {
+                  const g = CLASS_GUIDE[c.name];
+                  return (
+                    <ChoiceCard key={c.name} active={className === c.name} onClick={() => pickClass(c.name)} icon={c.icon} title={c.name} body={g?.plain ?? c.blurb}
+                      extra={g && <>Good if you like {g.goodFor}.</>}
+                      meta={[...(g ? [COMPLEXITY_LABEL[g.complexity]] : []), `d${c.hitDie} hit die`, c.primary, c.caster !== 'none' ? 'Spellcaster' : 'Martial']} />
+                  );
+                })}
+                <MakeOwn kind="class" label="Make your own class" />
+              </div>
             </div>
           )}
 
@@ -319,6 +331,7 @@ export default function CharacterWizard() {
                           {ABILITY_NAMES[a]}
                           {isSave && <Badge tone="gold">Save</Badge>}
                         </div>
+                        <p className="mt-0.5 text-xs leading-snug text-muted">{ABILITY_PLAIN[a]}</p>
                         <div className="mt-2 flex items-center gap-2">
                           {method === 'pointbuy' ? (
                             <NumberStepper value={pointBuy[a]} min={8} max={15} onChange={(v) => setPointBuy((p) => ({ ...p, [a]: v }))} />
@@ -353,7 +366,15 @@ export default function CharacterWizard() {
                 <div className="mt-3 flex flex-wrap gap-2">{fixedBgSkills.map((s) => <Badge key={s} tone="ok"><Check className="h-3 w-3" />{SKILLS[s].name}</Badge>)}</div>
               </div>
               <div className="card p-5">
-                <h3 className="font-semibold">Choose {cls.skillCount} from your class <span className="text-sm font-normal text-muted">({classSkills.length}/{cls.skillCount})</span></h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">Choose {cls.skillCount} from your class <span className="text-sm font-normal text-muted">({classSkills.length}/{cls.skillCount})</span></h3>
+                  <Button size="sm" variant="subtle" onClick={() => {
+                    const pref = CLASS_GUIDE[className]?.skills ?? [];
+                    const order = [...pref.filter((x) => classOptions.includes(x)), ...classOptions.filter((x) => !pref.includes(x))];
+                    setClassSkills(order.slice(0, cls.skillCount));
+                  }}><Wand2 className="h-4 w-4" />Pick good ones for me</Button>
+                </div>
+                <p className="mt-1 text-xs text-muted">The number is your bonus when you roll that skill. Higher is better.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {classOptions.map((s) => {
                     const bonus = mod(finalScores[SKILLS[s].ability]) + profBonus(level);
@@ -436,7 +457,7 @@ export default function CharacterWizard() {
   );
 }
 
-function ChoiceCard({ active, onClick, icon, title, body, meta }: { active: boolean; onClick: () => void; icon?: string; title: string; body: string; meta: string[] }) {
+function ChoiceCard({ active, onClick, icon, title, body, meta, extra }: { active: boolean; onClick: () => void; icon?: string; title: string; body: string; meta: string[]; extra?: React.ReactNode }) {
   return (
     <button onClick={onClick} className={cx('card relative flex cursor-pointer flex-col items-start p-4 text-left transition', active ? 'border-gold/60 bg-gold/[0.06] shadow-[0_0_0_1px_rgba(233,180,76,0.3)]' : 'card-hover')}>
       {active && <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-gold text-[#1b1305]"><Check className="h-3 w-3" strokeWidth={3} /></span>}
@@ -445,6 +466,7 @@ function ChoiceCard({ active, onClick, icon, title, body, meta }: { active: bool
         <span className="text-base font-semibold">{title}</span>
       </div>
       <p className="mt-2 text-sm text-muted">{body}</p>
+      {extra && <p className="mt-1.5 text-xs text-gold-soft/90">{extra}</p>}
       <div className="mt-3 flex flex-wrap gap-1.5">{meta.map((m) => <span key={m} className="rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-muted">{m}</span>)}</div>
     </button>
   );
@@ -475,5 +497,63 @@ function MakeOwn({ kind, label }: { kind: string; label: string }) {
       className="grid min-h-[96px] place-items-center rounded-2xl border border-dashed border-arcane/40 p-4 text-center text-sm font-semibold text-arcane transition hover:border-arcane hover:bg-arcane/5">
       <span>+ {label}<span className="mt-1 block text-xs font-normal text-muted">Opens the homebrew workshop in a new tab. Come back here when it is saved.</span></span>
     </a>
+  );
+}
+
+/** "Not sure? Answer four questions" — ranks the classes by what sounds fun. */
+function ClassQuiz({ onPick, picked }: { onPick: (name: string) => void; picked: string }) {
+  const [open, setOpen] = useState(false);
+  const [answers, setAnswers] = useState<number[]>(() => CLASS_QUIZ.map(() => -1));
+  const done = answers.every((a) => a >= 0);
+  const top = done ? rankClasses(answers, Object.keys(CLASSES).filter((c) => CLASS_GUIDE[c])).slice(0, 3) : [];
+  return (
+    <div className="card overflow-hidden border-gold/30">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-3 p-4 text-left">
+        <Sparkles className="h-5 w-5 shrink-0 text-gold" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">New to D&D? Help me choose</span>
+          <span className="block text-xs text-muted">Four quick questions, then we suggest the classes you will enjoy most.</span>
+        </span>
+        <ChevronDown className={cx('h-4 w-4 text-muted transition', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="space-y-5 border-t border-line p-4">
+          {CLASS_QUIZ.map((q, qi) => (
+            <div key={qi}>
+              <p className="mb-2 text-sm font-semibold">{qi + 1}. {q.q}</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {q.options.map((o, oi) => (
+                  <button key={oi} onClick={() => setAnswers((a) => a.map((x, i) => (i === qi ? oi : x)))} aria-pressed={answers[qi] === oi}
+                    className={cx('cursor-pointer rounded-xl border px-3 py-2.5 text-left text-sm transition touch:py-3',
+                      answers[qi] === oi ? 'border-gold/60 bg-gold/10 text-ink' : 'border-line bg-surface-2/60 text-muted hover:text-ink')}>
+                    <span className="font-medium">{o.label}</span>
+                    {o.hint && <span className="block text-xs text-faint">{o.hint}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {done ? (
+            <div>
+              <p className="mb-2 text-sm font-semibold text-gold">You might love…</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {top.map((t, i) => {
+                  const c = CLASSES[t.name];
+                  const g = CLASS_GUIDE[t.name];
+                  return (
+                    <button key={t.name} onClick={() => onPick(t.name)}
+                      className={cx('cursor-pointer rounded-xl border p-3 text-left transition', picked === t.name ? 'border-gold/60 bg-gold/10' : 'border-line bg-surface-2/60 hover:border-line-strong')}>
+                      <span className="flex items-center gap-2 font-semibold"><span className="text-xl">{c.icon}</span>{t.name}{i === 0 && <Badge tone="gold">Best match</Badge>}</span>
+                      <span className="mt-1 block text-xs text-muted">Good if you like {g.goodFor}. {COMPLEXITY_LABEL[g.complexity]}.</span>
+                      <span className="mt-2 block text-xs font-semibold text-gold">{picked === t.name ? 'Picked ✓' : 'Pick this'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : <p className="text-xs text-faint">Answer all four to see your matches.</p>}
+        </div>
+      )}
+    </div>
   );
 }

@@ -47,6 +47,10 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - **Whispers**: private chat between the DM and one player (players can whisper only to the DM). Dice rolls are always public, even when typed in a whisper.
 - **Rumours & gossip board**: players pin up what they heard (anonymously if they like). The DM secretly marks each one true, half true or false, and can stamp the verdict for everyone later.
 
+### Help for new players
+- **Help me choose**: four plain questions ("Do you like hitting things, sneaking or casting spells?") suggest the classes you'll enjoy most. Every class, step and ability is explained in plain words, and the wizard can pick good skills for you.
+- **Level-up helper**: shows what you gain at the new level with a one-line explanation of each feature, tells you what to pick (subclass at 3, ability increase or feat, Epic Boon at 19, invocations, metamagic, expertise) and fills in the sheet: HP, ability scores and the new features.
+
 ### Character extras
 - **Portraits**: upload a photo or drawing for a character. It shows on the sheet, the party page and the battle map token.
 - **Equipment and magic items**: browse all SRD 5.2 weapons, armour, gear, tools and magic items from the inventory tab. Adding a weapon also adds its attack with the right bonus, and armour can set your AC.
@@ -67,6 +71,24 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - Chapters start as drafts. The DM can read, edit, ask the AI to rewrite with wishes ("more Gabrielle", "end on the letter"), reorder and **publish**. Players only see published chapters.
 - Download the whole book as **EPUB** (Kindle, Apple Books, Google Play Books; send it to Kindle with Amazon's "Send to Kindle") or **Word**, with a cover picked from the art gallery.
 - Chapters can also be written by hand without any AI key.
+- **Order a printed copy**: download a print-ready **paperback** (inside pages PDF at 5×8″, 5.5×8.5″ or 6×9″, with a title page, contents, chapter openings, page numbers and running heads) and a **wraparound cover** PDF (back with blurb and the names of everyone at the table, spine, front picture from the art gallery). Sized to Amazon KDP's rules (bleed, margins, spine width for cream or white paper), so the group can upload them to KDP or Lulu and order copies. The AI can write the back-cover blurb.
+- **Between-session scenes** linked to a session are woven into that session's chapter, and any scene can become a short interlude chapter of its own.
+
+### Prep my next session (AI, optional)
+- One button on the DM dashboard. The AI reads the last sessions (cliffhanger and "DM notes for next time"), open quests, plot threads and the NPCs met, then plans the next session: a **three-scene outline**, an **encounter balanced for your party's levels** using real SRD monsters (the app checks and adjusts the numbers itself), **two new NPCs** with looks, personality, secrets and an AI voice, a **handout** with a picture idea, treasure and tips.
+- Everything is a draft. Keep what you like with one tap each: add an NPC (hidden from players), save the encounter or open it in the builder, make the handout (optionally with the AI painting it), or copy the plan into your DM notes.
+
+### Ask: the DM's table helper (AI, optional)
+- In the table panel, the DM taps **Ask** mid-session: rules questions ("How does grappling work?"), names, ideas ("what's in the chest?") or "What would Mrs. McCluskey say?". Answers are short and use your campaign notes. Only the DM sees them.
+- In-character answers can be read out by the NPC's AI voice with **Speak it**, or posted to the table chat.
+
+### Between sessions
+- Play out **letters, shopping trips and secret meetings** in writing between game nights. Anyone can start a scene, with the whole party or just some players (private scenes are only visible to those players and the DM).
+- The DM can speak as any NPC, and with an OpenAI key have the NPC's line read by an AI voice. Players write as their characters. Everyone involved gets a notification.
+
+### Wrapped
+- An end-of-season recap shown as a **swipeable story** (tap or swipe for the next card): game nights, dice rolled, the most natural 20s, the unluckiest roller, the DM's crits against you, favourite NPC, treasure found, words written and pictures painted, all counted from the campaign itself.
+- With AI switched on it adds a season title, playful awards and the funniest real lines from recordings and chat. The DM makes it (for the whole campaign or from a given session on) and players get a notification to watch it.
 
 ### Art gallery (AI, optional)
 - Describe a character, NPC, place, item or handout and the AI paints it in your campaign's **art style** (set once, used for every picture, so they all match).
@@ -103,7 +125,7 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - OpenAI is retiring its old text-to-speech endpoint on 6 January 2027, so the app uses OpenAI's Realtime API and only falls back to the old endpoint while it still exists.
 
 ### Backups
-- **Settings → Download campaign backup** saves notes, encounters, rumours, maps, handouts, the Storybook, the art gallery and all their images to one file. Players' private notebooks are not included.
+- **Settings → Download campaign backup** saves notes, encounters, rumours, maps, handouts, the Storybook, the art gallery, between-session scenes and all their images to one file. Players' private notebooks are not included.
 - **New campaign → Restore from backup** brings it back as a new campaign. Players join again with the new code.
 
 ### Spell list
@@ -248,7 +270,7 @@ client/   React + TypeScript + Tailwind front end (Vite)
 server/   Express API, Socket.IO real-time events, PostgreSQL storage, email
 shared/   Rules data, dice engine and types used by both sides
 test/     API tests (node:test)
-client/src/data/srd-*.json   SRD 5.2 spells, monsters and items
+client/src/data/srd-*.json   SRD 5.2 spells, monsters and items (the server reads the monsters for session prep, so the Dockerfile copies this folder)
 ```
 
 ## Legal

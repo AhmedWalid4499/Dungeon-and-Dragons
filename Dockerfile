@@ -15,6 +15,8 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY server ./server
 COPY shared ./shared
+# The SRD lists, so the server can suggest monsters when planning sessions.
+COPY client/src/data ./client/src/data
 # Railway sets PORT automatically. Without DATABASE_URL the app falls back to an
 # embedded database in /app/data (mount a volume there to keep it).
 EXPOSE 3001

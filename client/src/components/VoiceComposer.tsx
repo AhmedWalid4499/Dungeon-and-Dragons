@@ -20,21 +20,25 @@ export const VOICE_RECORD_OPTIONS = VOICES.map((v) => `${v.label} (${v.group.toL
  * Type a line, pick a voice, and an AI voice actor says it to the whole table.
  * Speakers can be NPCs from the campaign (their saved voice is used) or anyone you type.
  */
-export function VoiceComposer({ open, onClose, campaignId, isDm, defaultSpeaker, npcs }: {
+export function VoiceComposer({ open, onClose, campaignId, isDm, defaultSpeaker, defaultText, defaultStyle, npcs }: {
   open: boolean;
   onClose: () => void;
   campaignId: string;
   isDm: boolean;
   defaultSpeaker?: string;
+  /** Pre-filled line, e.g. from the Ask helper. */
+  defaultText?: string;
+  defaultStyle?: string;
   npcs: CampaignRecord[];
 }) {
   const status = useVoiceStatus();
   const prefs = useVoiceSettings();
   const qc = useQueryClient();
   const [speaker, setSpeaker] = useState(defaultSpeaker ?? '');
-  const [voice, setVoice] = useState(() => recallSpeaker(defaultSpeaker ?? '')?.voice ?? (isDm ? 'cedar' : 'coral'));
-  const [style, setStyle] = useState(() => recallSpeaker(defaultSpeaker ?? '')?.style ?? '');
-  const [text, setText] = useState('');
+  const startNpc = defaultSpeaker ? npcs.find((r) => String(r.data.name ?? '').toLowerCase() === defaultSpeaker.trim().toLowerCase()) : undefined;
+  const [voice, setVoice] = useState(() => voiceFromRecord(startNpc?.data.aiVoice) || recallSpeaker(defaultSpeaker ?? '')?.voice || (isDm ? 'cedar' : 'coral'));
+  const [style, setStyle] = useState(() => recallSpeaker(defaultSpeaker ?? '')?.style || defaultStyle || (startNpc?.data.voice ? String(startNpc.data.voice) : ''));
+  const [text, setText] = useState(defaultText ?? '');
   const [busy, setBusy] = useState<'' | 'preview' | 'send'>('');
 
   const npcList = useMemo(() => npcs.filter((r) => r.data.name).sort((a, b) => String(a.data.name).localeCompare(String(b.data.name))), [npcs]);

@@ -21,6 +21,10 @@ export const keys = {
   chapters: (id: string) => ['chapters', id] as const,
   art: (id: string) => ['art', id] as const,
   recordings: (id: string) => ['recordings', id] as const,
+  preps: (id: string) => ['preps', id] as const,
+  scenes: (id: string) => ['scenes', id] as const,
+  scene: (id: string, sceneId: string) => ['scene', id, sceneId] as const,
+  wrapped: (id: string) => ['wrapped', id] as const,
 };
 
 export const useMe = () =>
