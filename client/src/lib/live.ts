@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { getSocket, useSocketEvent } from './socket';
 import { keys } from './queries';
 import { clipUrl, getVoiceSettings, playClip } from './voice';
-import type { BattleMap, CombatState, FeedItem, MapToken } from '@shared/types';
+import type { Ambience, BattleMap, Campaign, CombatState, FeedItem, MapToken } from '@shared/types';
 
 /** Subscribe to a campaign's live events and keep React Query caches fresh. */
 export function useCampaignLive(campaignId: string, myUserId?: string) {
@@ -57,6 +57,14 @@ export function useCampaignLive(campaignId: string, myUserId?: string) {
       toast(`🤫 ${item.data.characterName || item.userName} whispers:`, { description: item.data.text?.slice(0, 140), duration: 7000 });
     }
   }, [campaignId, qc, myUserId]));
+  useSocketEvent('journal:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.journal(campaignId) }), [campaignId, qc]));
+  useSocketEvent('chapters:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.chapters(campaignId) }), [campaignId, qc]));
+  useSocketEvent('art:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.art(campaignId) }), [campaignId, qc]));
+  useSocketEvent('recording:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.recordings(campaignId) }), [campaignId, qc]));
+  useSocketEvent('ambience', useCallback((p: { campaignId: string; ambience: Ambience | null }) => {
+    if (!forThis(p)) return;
+    qc.setQueryData<Campaign>(keys.campaign(campaignId), (old) => (old ? { ...old, ambience: p.ambience } : old));
+  }, [campaignId, qc]));
   useSocketEvent('handouts:changed', useCallback((p: any) => forThis(p) && qc.invalidateQueries({ queryKey: keys.handouts(campaignId) }), [campaignId, qc]));
   useSocketEvent('rumor:new', useCallback((p: any) => {
     if (!forThis(p)) return;

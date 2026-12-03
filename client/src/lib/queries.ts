@@ -17,6 +17,10 @@ export const keys = {
   maps: (id: string) => ['maps', id] as const,
   schedule: (id: string) => ['schedule', id] as const,
   handouts: (id: string) => ['handouts', id] as const,
+  journal: (id: string) => ['journal', id] as const,
+  chapters: (id: string) => ['chapters', id] as const,
+  art: (id: string) => ['art', id] as const,
+  recordings: (id: string) => ['recordings', id] as const,
 };
 
 export const useMe = () =>

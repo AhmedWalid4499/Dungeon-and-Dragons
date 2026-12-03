@@ -60,7 +60,34 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 ### AI helpers (optional)
 - **Session recap**: turns the session log (never the DM-only notes) and your bullet points into a "previously on…" story to read aloud, save on the session or post to the table.
 - **NPC generator**: invents an NPC that fits your setting, with appearance, voice, a secret and a hook. Save it to your NPCs in one click.
-- Needs an `ANTHROPIC_API_KEY` (see settings below). Without it, the page explains how to turn it on.
+- Works with either an `OPENAI_API_KEY` or an `ANTHROPIC_API_KEY` (see settings below). If both are set, Claude does the writing. Without either, the page explains how to turn it on.
+
+### Storybook (AI, optional)
+- Turns each session into a **chapter of a novel**: the AI retells the session log in the style you pick (cosy mystery, epic fantasy, gothic, and more), weaving in players' shared diary entries and, if you recorded the session, a little of what was said at the table.
+- Chapters start as drafts. The DM can read, edit, ask the AI to rewrite with wishes ("more Gabrielle", "end on the letter"), reorder and **publish**. Players only see published chapters.
+- Download the whole book as **EPUB** (Kindle, Apple Books, Google Play Books; send it to Kindle with Amazon's "Send to Kindle") or **Word**, with a cover picked from the art gallery.
+- Chapters can also be written by hand without any AI key.
+
+### Art gallery (AI, optional)
+- Describe a character, NPC, place, item or handout and the AI paints it in your campaign's **art style** (set once, used for every picture, so they all match).
+- Use a picture as your character's portrait, the Storybook cover, or (DM) turn it into a handout. Download, remix or rename it.
+- Pictures made as **handouts** stay hidden from players until the DM turns them into a handout and shares it.
+- Players can make up to 12 pictures an hour and the DM 40, with 150 per campaign per day, to keep your OpenAI bill in check. Needs an `OPENAI_API_KEY`.
+
+### Background sound
+- The DM taps **Sound** in the table panel and picks a mood: sunny cul-de-sac, cosy kitchen, busy tavern, forest, campfire, creepy cellar, rain, thunderstorm, wind, gentle harp, music box mystery, something's wrong, or battle drums.
+- It plays quietly on **everyone's device** at once. Each person can turn it down or mute it just for themselves from the little pill at the bottom of the screen.
+- The sound is made inside the browser, so it needs no key, costs nothing and works offline. Phones need one tap ("Tap to hear the sound") before a page is allowed to play sound.
+
+### Session recorder (AI, optional)
+- DM menu → **Record session**. Put a phone or laptop in the middle of the table and press record. Every few minutes the audio is turned into text, and when you stop, **Write session notes** has the AI fill in the session log (title, what happened, key events, NPCs, loot, cliffhanger, XP). Check and edit them, then add them as a new session or fill in the gaps of an existing one.
+- Everyone sees a red **Recording** badge and a note in the chat while it runs. Only the text transcript is kept: the audio is thrown away as soon as it has been turned into text.
+- Keep the recording tab open with the screen on (the app asks the phone to stay awake). You can move around the site while it records.
+- Costs roughly 30 to 40 US cents per hour of play. Needs an `OPENAI_API_KEY`.
+
+### Notebook and diary
+- Every player (and the DM) gets a **private notebook** that nobody else can read, not even the DM.
+- They also get an **in-character diary**. Diary entries can be **shared with the table**, and shared entries help the AI write that session's Storybook chapter from the characters' point of view.
 
 ### Homebrew workshop
 - Anyone (DM or player) can make their own **spells, items, monsters, species, classes, backgrounds and feats** on the Homebrew page (top menu, or Reference → Homebrew inside a campaign).
@@ -76,7 +103,7 @@ Every quest, NPC, location and session has an **eye toggle**. Hide something unt
 - OpenAI is retiring its old text-to-speech endpoint on 6 January 2027, so the app uses OpenAI's Realtime API and only falls back to the old endpoint while it still exists.
 
 ### Backups
-- **Settings → Download campaign backup** saves notes, encounters, rumours, maps, handouts and their images to one file.
+- **Settings → Download campaign backup** saves notes, encounters, rumours, maps, handouts, the Storybook, the art gallery and all their images to one file. Players' private notebooks are not included.
 - **New campaign → Restore from backup** brings it back as a new campaign. Players join again with the new code.
 
 ### Spell list
@@ -150,9 +177,12 @@ Or use your own mail server with `SMTP_URL` (for example `smtps://user:password@
 | `REQUIRE_DATABASE` | (off) | Set to `true` to make the app refuse to start without `DATABASE_URL`. Even without it, on Railway (or Render/Heroku) with no database the app logs a loud warning and shows a red banner on every page, because accounts would be wiped on each redeploy |
 | `DATABASE_SSL` | automatic | `true` or `false` to force SSL on or off for the database |
 | `ADMIN_USERNAMES` | (none) | Comma-separated usernames to make site admins |
-| `ANTHROPIC_API_KEY` | (none) | Turns on the AI helpers. Create a key at [console.anthropic.com](https://console.anthropic.com). Usage is billed by Anthropic. |
-| `AI_MODEL` | `claude-opus-5-5` | Claude model used by the AI helpers |
-| `OPENAI_API_KEY` | (none) | Turns on AI character voices. Create a key at [platform.openai.com](https://platform.openai.com). Usage is billed by OpenAI. |
+| `OPENAI_API_KEY` | (none) | Turns on AI voices, the art gallery and the session recorder, and the AI writing (helpers and Storybook) when there is no Anthropic key. Create a key at [platform.openai.com](https://platform.openai.com). Usage is billed by OpenAI. |
+| `ANTHROPIC_API_KEY` | (none) | Optional. When set, Claude does the AI writing (helpers and Storybook) instead of OpenAI. Create a key at [console.anthropic.com](https://console.anthropic.com). Usage is billed by Anthropic. |
+| `AI_MODEL` | `claude-opus-5-5` | Claude model used for writing when `ANTHROPIC_API_KEY` is set |
+| `OPENAI_TEXT_MODEL` | (automatic) | OpenAI model(s) for writing, comma-separated, tried first. Otherwise the app tries `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-astra`, `gpt-5.2`, `gpt-5`, `gpt-4.1` in order and remembers the first one your account can use |
+| `OPENAI_IMAGE_MODEL` | (automatic) | OpenAI model(s) for pictures. Otherwise tries `gpt-image-2.5-flare`, `gpt-image-2`, `gpt-image-1.5`, `gpt-image-1` |
+| `OPENAI_TRANSCRIBE_MODEL` | (automatic) | OpenAI model(s) for the session recorder. Otherwise tries `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `whisper-1` |
 | `OPENAI_VOICE_ENGINE` | `auto` | `auto` (Realtime API, falling back to the old speech endpoint), `realtime`, or `speech` |
 | `OPENAI_VOICE_MODEL` | `gpt-realtime-2.1-mini` | Realtime model used for voices |
 | `OPENAI_TTS_MODEL` | `gpt-4o-mini-tts` | Model for the old speech endpoint (retired by OpenAI on 6 Jan 2027) |

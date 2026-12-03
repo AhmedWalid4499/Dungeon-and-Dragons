@@ -409,7 +409,10 @@ async function canSeeImage(img: { id: string; campaign_id: string | null; kind: 
   if (!img.campaign_id) return img.owner_id === userId;
   const m = await membership(img.campaign_id, userId);
   if (!m) return false;
-  if (m.role === 'dm' || img.kind !== 'handout') return true;
+  if (m.role === 'dm') return true;
+  // Gallery pictures made as handouts stay with the DM (sharing happens through a handout copy).
+  if (img.kind === 'art') return !(await one(`SELECT 1 FROM art WHERE image_id = ? AND kind = 'handout'`, img.id));
+  if (img.kind !== 'handout') return true;
   // Handout images stay hidden until the handout is shared with this player.
   const rows = await all('SELECT shared_with FROM handouts WHERE campaign_id = ? AND image_id = ?', img.campaign_id, img.id);
   return rows.some((r) => {

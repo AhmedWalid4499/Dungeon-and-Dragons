@@ -1,60 +1,29 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { Router } from 'express';
 import { all, one, parseJson } from './db';
 import { rateLimit } from './auth';
 import { fail, h, requireDm, str } from './http';
+import { write, writerEnabled, writerName, type WriteOpts } from './llm';
+import { openaiEnabled } from './openai';
 import { normalizeCharacter } from '../shared/character';
 import type { CampaignDetails } from '../shared/types';
 
 /**
- * AI helpers for the DM, powered by the Claude API.
- * Turned on by setting ANTHROPIC_API_KEY (optionally AI_MODEL to pick another model).
+ * AI helpers for the DM. Written by Claude (ANTHROPIC_API_KEY) or OpenAI (OPENAI_API_KEY),
+ * whichever is set up; see llm.ts.
  */
 export const ai = Router();
-
-const MODEL = process.env.AI_MODEL || 'claude-opus-5-5';
-let client: Anthropic | null = null;
-export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY;
-function claude() {
-  if (!aiEnabled()) fail(503, 'AI helpers are not set up yet. Add an ANTHROPIC_API_KEY variable on the server (Railway → Variables) to turn them on.');
-  client ??= new Anthropic();
-  return client;
-}
+export const aiEnabled = writerEnabled;
 
 type Out = { text: string };
-
-/** One request to Claude. Falls back to another model automatically if the first one declines. */
-async function ask(system: string, prompt: string, opts: { schema?: Record<string, unknown>; maxTokens?: number } = {}): Promise<Out> {
-  let res: Anthropic.Beta.BetaMessage;
-  try {
-    res = await claude().beta.messages.create({
-      model: MODEL,
-      max_tokens: opts.maxTokens ?? 8000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', ...(opts.schema ? { format: { type: 'json_schema', schema: opts.schema } } : {}) },
-      system,
-      messages: [{ role: 'user', content: prompt }],
-    });
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) fail(503, 'The ANTHROPIC_API_KEY on the server was rejected. Check the key in your Railway variables.');
-    if (e instanceof Anthropic.RateLimitError) fail(429, 'The AI is busy right now. Try again in a minute.');
-    if (e instanceof Anthropic.BadRequestError) { console.error('AI request rejected:', e.message); fail(502, 'The AI could not handle that request.'); }
-    if (e instanceof Anthropic.APIError) { console.error('AI error:', e.status, e.message); fail(502, 'The AI service had a problem. Try again shortly.'); }
-    throw e;
-  }
-  if (res.stop_reason === 'refusal') fail(422, 'The AI declined to write that one. Try rewording the notes.');
-  const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
-  if (!text) fail(502, 'The AI came back empty-handed. Try again.');
-  if (res.stop_reason === 'max_tokens' && opts.schema) fail(502, 'The AI ran out of room. Try shorter notes.');
-  return { text };
+async function ask(system: string, prompt: string, opts: WriteOpts = {}): Promise<Out> {
+  return { text: await write(system, prompt, opts) };
 }
 
-function limit(userId: string) {
+export function limit(userId: string) {
   if (!rateLimit(`ai:${userId}`, 30, 60 * 60_000)) fail(429, 'That is a lot of AI magic for one hour. Try again a bit later.');
 }
 
-async function campaignContext(campaignId: string) {
+export async function campaignContext(campaignId: string) {
   const c = await one('SELECT name, details FROM campaigns WHERE id = ?', campaignId);
   const d = parseJson<CampaignDetails>(c.details, {});
   const party = await all(
@@ -75,7 +44,7 @@ async function campaignContext(campaignId: string) {
   ].filter(Boolean).join('\n');
 }
 
-ai.get('/ai/status', h(async () => ({ enabled: aiEnabled() })));
+ai.get('/ai/status', h(async () => ({ enabled: aiEnabled(), writer: writerName(), openai: openaiEnabled() })));
 
 const RECAP_SYSTEM = `You help a Dungeon Master of a friendly home D&D group (the group is called "Desperate Housewives D&D") by writing "previously on…" recaps that the DM reads aloud or posts for the players.
 

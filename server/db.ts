@@ -313,6 +313,61 @@ CREATE TABLE IF NOT EXISTS voice_clips (
   created_at TEXT NOT NULL DEFAULT ${TS}
 );
 CREATE INDEX IF NOT EXISTS voice_clips_campaign ON voice_clips (campaign_id, created_at);
+
+CREATE TABLE IF NOT EXISTS journal (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  shared BOOLEAN NOT NULL DEFAULT false,
+  session_id TEXT,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS journal_campaign ON journal (campaign_id, user_id);
+
+CREATE TABLE IF NOT EXISTS chapters (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  session_id TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  published BOOLEAN NOT NULL DEFAULT false,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS chapters_campaign ON chapters (campaign_id, position);
+
+CREATE TABLE IF NOT EXISTS art (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  image_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  prompt TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS art_campaign ON art (campaign_id, created_at);
+
+CREATE TABLE IF NOT EXISTS recordings (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'recording',
+  transcript TEXT NOT NULL DEFAULT '',
+  chunks INTEGER NOT NULL DEFAULT 0,
+  seconds INTEGER NOT NULL DEFAULT 0,
+  session_id TEXT,
+  created_at TEXT NOT NULL DEFAULT ${TS},
+  updated_at TEXT NOT NULL DEFAULT ${TS}
+);
+CREATE INDEX IF NOT EXISTS recordings_campaign ON recordings (campaign_id, created_at);
+
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS ambience TEXT;
 `;
 
 export async function initDb() {

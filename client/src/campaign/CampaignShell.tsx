@@ -5,14 +5,17 @@ import { toast } from 'sonner';
 import {
   ArrowLeft, BookOpen, CalendarDays, FileText, Megaphone, Coins, Copy, Crown, Dices, LayoutDashboard, Map, Menu, PanelRightClose, PanelRightOpen, ScrollText, Settings,
   Shield, Skull, Spline, Swords, UserRound, Users, Wifi, WifiOff, X, Scale, Sparkles, Grid3x3, WandSparkles, FlaskConical,
+  BookOpenText, NotebookPen, Palette, Mic,
 } from 'lucide-react';
 import { useCampaign, useCombat, useMe } from '../lib/queries';
 import { useCampaignLive } from '../lib/live';
 import { useConnected } from '../lib/socket';
 import { RollProvider } from '../components/dice';
+import { AmbiencePill, MoodPicker, useAmbienceSync } from '../components/AmbienceControls';
 import { Avatar, Button, PageLoader, Token, cx } from '../components/ui';
 import { Logo } from '../components/Logo';
 import { SpellBook } from '../components/spells';
+import { RecordingBadge } from './RecordingBadge';
 const BattleMapPage = lazy(() => import('./BattleMapPage'));
 const EncountersPage = lazy(() => import('./EncountersPage'));
 const SchedulePage = lazy(() => import('./SchedulePage'));
@@ -28,6 +31,10 @@ import CombatPage, { CombatWatcher } from './CombatPage';
 const RulesPage = lazy(() => import('./RulesPage'));
 const HomebrewPage = lazy(() => import('../pages/HomebrewPage'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
+const NotebookPage = lazy(() => import('./NotebookPage'));
+const StorybookPage = lazy(() => import('./StorybookPage'));
+const ArtPage = lazy(() => import('./ArtPage'));
+const RecorderPage = lazy(() => import('./RecorderPage'));
 import TablePanel from './TablePanel';
 import ChooseCharacter from './ChooseCharacter';
 import { CharacterSheet } from '../components/CharacterSheet';
@@ -75,8 +82,12 @@ function useNav() {
         { section: 'Play', to: 'combat', label: 'Combat', icon: Swords },
         { to: 'map', label: 'Battle maps', icon: Grid3x3 },
         { to: 'monsters', label: 'Monsters', icon: Skull },
+        { to: 'recorder', label: 'Record session', icon: Mic },
         { to: 'schedule', label: 'Schedule', icon: CalendarDays },
         { section: 'Story', to: 'sessions', label: 'Session log', icon: ScrollText },
+        { to: 'storybook', label: 'Storybook', icon: BookOpenText },
+        { to: 'notebook', label: 'Notebook', icon: NotebookPen },
+        { to: 'art', label: 'Art gallery', icon: Palette },
         { to: 'handouts', label: 'Handouts', icon: FileText },
         { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
@@ -98,6 +109,9 @@ function useNav() {
         { to: 'map', label: 'Battle map', icon: Grid3x3 },
         { to: 'schedule', label: 'Schedule', icon: CalendarDays },
         { section: 'Story', to: 'sessions', label: 'Journal', icon: ScrollText },
+        { to: 'storybook', label: 'Storybook', icon: BookOpenText },
+        { to: 'notebook', label: 'Notebook & diary', icon: NotebookPen },
+        { to: 'art', label: 'Art gallery', icon: Palette },
         { to: 'handouts', label: 'Handouts', icon: FileText },
         { to: 'rumours', label: 'Rumours', icon: Megaphone },
         { to: 'party', label: 'Party', icon: Users },
@@ -122,6 +136,8 @@ function Layout() {
   useEffect(() => { try { localStorage.setItem('qk.panel', panel ? 'open' : 'closed'); } catch { /* ignore */ } }, [panel]);
   const mine = campaign.members.find((m) => m.userId === me.id);
   const fullBleed = /\/map\/?$/.test(location.pathname);
+  const [moodPicker, setMoodPicker] = useState(false);
+  useAmbienceSync(campaign.ambience);
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -145,7 +161,8 @@ function Layout() {
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-bg/70 px-4 backdrop-blur-xl lg:hidden">
           <Button variant="ghost" size="icon-sm" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></Button>
-          <span className="heading truncate font-bold">{campaign.name}</span>
+          <span className="heading min-w-0 flex-1 truncate font-bold">{campaign.name}</span>
+          <RecordingBadge className="shrink-0" />
         </header>
         <div className={cx('relative flex-1', fullBleed ? 'overflow-hidden' : 'overflow-y-auto')}>
           <div className={cx('absolute right-4 top-4 z-10 hidden', !fullBleed && 'xl:block')}>
@@ -177,6 +194,10 @@ function Layout() {
                 <Route path="rumours" element={<RumoursPage />} />
                 <Route path="map" element={<BattleMapPage panelOpen={panel} onTogglePanel={() => setPanel((p) => !p)} onOpenTable={() => setMobileTable(true)} />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="notebook" element={<NotebookPage />} />
+                <Route path="storybook" element={<StorybookPage />} />
+                <Route path="art" element={<ArtPage />} />
+                {isDm && <Route path="recorder" element={<RecorderPage />} />}
                 <Route path="me" element={mine?.character ? <CharacterSheet characterId={mine.character.id} /> : <p className="text-muted">Choose a character first.</p>} />
                 <Route path="character/:cid" element={<MemberSheet />} />
                 <Route path="*" element={<p className="text-muted">Page not found.</p>} />
@@ -209,6 +230,8 @@ function Layout() {
           </motion.div>
         )}
       </AnimatePresence>
+      <AmbiencePill campaign={campaign} isDm={isDm} onPick={() => setMoodPicker(true)} />
+      {isDm && <MoodPicker campaign={campaign} open={moodPicker} onClose={() => setMoodPicker(false)} />}
       {!mobileTable && !fullBleed && (
         <button onClick={() => setMobileTable(true)} aria-label="Dice and chat"
           className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 grid h-14 w-14 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-gold-soft to-gold text-[#1b1305] shadow-[0_10px_30px_-8px_rgba(233,180,76,0.7)] transition hover:scale-105 xl:hidden">
@@ -246,6 +269,7 @@ function Sidebar() {
             </div>
           </div>
         </div>
+        <RecordingBadge className="mt-3" />
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
