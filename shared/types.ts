@@ -21,6 +21,13 @@ export interface CampaignDetails {
   usualTime?: string;
   description?: string;
   theme?: string; // accent theme key
+  /** Storybook: book title, and how the AI should write the chapters. */
+  storyTitle?: string;
+  storyStyle?: string;
+  /** Art gallery image used as the book cover. */
+  storyCover?: string;
+  /** How AI pictures for this campaign should look. */
+  artStyle?: string;
 }
 
 export interface MemberDmNotes {
@@ -71,6 +78,7 @@ export interface Campaign {
   role: Role;
   members: Member[];
   activeMapId: string | null;
+  ambience: Ambience | null;
   createdAt: string;
 }
 
@@ -455,4 +463,67 @@ export interface VoiceOption {
   label: string;
   group: 'Male' | 'Female' | 'Neutral';
   hint: string;
+}
+
+// ---------- notebook, storybook, art, sound, recordings ----------
+
+export type JournalKind = 'note' | 'diary';
+export interface JournalEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  characterName: string | null;
+  kind: JournalKind;
+  title: string;
+  body: string;
+  /** Diary entries can be shared with the table. Notes are always private. */
+  shared: boolean;
+  sessionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Chapter {
+  id: string;
+  sessionId: string | null;
+  position: number;
+  title: string;
+  body: string;
+  /** Players only see published chapters. */
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ART_KINDS = ['portrait', 'npc', 'scene', 'item', 'handout'] as const;
+export type ArtKind = (typeof ART_KINDS)[number];
+export interface ArtPiece {
+  id: string;
+  imageId: string;
+  kind: ArtKind;
+  title: string;
+  prompt: string;
+  userId: string;
+  userName: string;
+  createdAt: string;
+}
+
+export interface Ambience {
+  mood: string;
+  /** 0..1, the DM's suggested loudness (each device can turn it down). */
+  volume: number;
+  since: number;
+}
+
+export interface RecordingInfo {
+  id: string;
+  status: 'recording' | 'done';
+  userId: string;
+  userName: string;
+  chunks: number;
+  seconds: number;
+  words: number;
+  sessionId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

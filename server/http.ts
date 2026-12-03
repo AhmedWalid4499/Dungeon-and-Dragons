@@ -120,6 +120,10 @@ export function cleanDetails(input: unknown): CampaignDetails {
     usualTime: str(d.usualTime, 80),
     description: str(d.description, 2000),
     theme: str(d.theme, 20),
+    storyTitle: str(d.storyTitle, 120),
+    storyStyle: str(d.storyStyle, 600),
+    artStyle: str(d.artStyle, 600),
+    storyCover: str(d.storyCover, 40),
   };
 }
 

@@ -12,6 +12,10 @@ import { backup } from './backupApi';
 import { ai } from './aiApi';
 import { homebrew } from './homebrewApi';
 import { voice } from './voiceApi';
+import { journal } from './journalApi';
+import { story } from './storyApi';
+import { art } from './artApi';
+import { recordings } from './recordApi';
 import { push, pushTo } from './push';
 import { seedSampleCampaign } from './seed';
 import { roll as rollDice, type RollMode } from '../shared/dice';
@@ -19,6 +23,7 @@ import { normalizeCharacter, summarize, initiativeOf } from '../shared/character
 import type {
   Campaign, CampaignDetails, CampaignListItem, CampaignRecord, Character, CharacterData, CombatState,
   Combatant, FeedItem, Member, MemberDmNotes, RecordKind, Role,
+  Ambience,
 } from '../shared/types';
 
 export const api = Router();
@@ -66,6 +71,7 @@ async function campaignView(campaignId: string, viewer: MemberRow): Promise<Camp
     role: viewer.role,
     members: await memberList(campaignId, viewer.role === 'dm'),
     activeMapId: c.active_map_id ?? null,
+    ambience: parseJson<Ambience | null>(c.ambience, null),
     createdAt: c.created_at,
   };
 }
@@ -582,6 +588,10 @@ api.use(backup);
 api.use(ai);
 api.use(homebrew);
 api.use(voice);
+api.use(journal);
+api.use(story);
+api.use(art);
+api.use(recordings);
 api.use(handouts);
 
 // ---------- characters ----------

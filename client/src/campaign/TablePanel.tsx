@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EyeOff, MessagesSquare, Mic, Pause, Play, VenetianMask } from 'lucide-react';
+import { EyeOff, MessagesSquare, Mic, Music, Pause, Play, VenetianMask } from 'lucide-react';
+import { MoodPicker } from '../components/AmbienceControls';
 import { useFeed, useRecordsOf } from '../lib/queries';
 import { clipUrl, playClip, stopClip, usePlayingClip } from '../lib/voice';
 import { VoiceComposer } from '../components/VoiceComposer';
@@ -19,6 +20,7 @@ export default function TablePanel() {
   const [to, setTo] = useState('');
   const [filter, setFilter] = useState<'all' | 'whispers'>('all');
   const [speaking, setSpeaking] = useState(false);
+  const [moods, setMoods] = useState(false);
   const { data: npcs } = useRecordsOf(campaign.id, 'npc');
   const targets = isDm
     ? campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, label: m.character ? `${m.character.name} (${m.displayName})` : m.displayName }))
@@ -41,6 +43,12 @@ export default function TablePanel() {
               className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase touch:px-2.5 touch:py-1.5', filter === 'whispers' ? 'border-whisper/50 bg-whisper/15 text-whisper' : 'border-line text-faint hover:text-muted')}>
               <VenetianMask className="h-3 w-3" />Whispers
             </button>
+            {isDm && (
+              <button onClick={() => setMoods(true)} title="Background sound for the table"
+                className="flex cursor-pointer items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase text-muted hover:text-ink touch:px-2.5 touch:py-1.5">
+                <Music className="h-3 w-3" />Sound
+              </button>
+            )}
             <button onClick={() => setSpeaking(true)} title="Speak in character with an AI voice"
               className="flex cursor-pointer items-center gap-1 rounded-full border border-gold/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold hover:bg-gold/10 touch:px-2.5 touch:py-1.5">
               <Mic className="h-3 w-3" />Speak
@@ -77,6 +85,7 @@ export default function TablePanel() {
         <VoiceComposer open onClose={() => setSpeaking(false)} campaignId={campaign.id} isDm={isDm}
           defaultSpeaker={isDm ? undefined : mine?.character?.name} npcs={npcs ?? []} />
       )}
+      {isDm && moods && <MoodPicker campaign={campaign} open onClose={() => setMoods(false)} />}
     </div>
   );
 }

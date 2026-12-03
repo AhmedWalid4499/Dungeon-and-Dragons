@@ -1,24 +1,25 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
-import { Copy, KeyRound, Megaphone, RefreshCw, Save, ScrollText, Sparkles, UserRoundPlus, Wand2 } from 'lucide-react';
+import { Copy, Megaphone, RefreshCw, Save, ScrollText, Sparkles, UserRoundPlus, Wand2 } from 'lucide-react';
 import { api, errMsg } from '../lib/api';
 import { useRecordMutations, useRecordsOf } from '../lib/queries';
 import { Button, Field, Input, PageHeader, Segmented, Select, Textarea, cx } from '../components/ui';
 import { useCampaignCtx } from './context';
+import { AiSetup, useAiStatus } from '../components/AiSetup';
 
 type Npc = { name: string; role: string; location: string; attitude: string; appearance: string; voice: string; known: string; secret: string; hook: string };
 
 export default function AiPage() {
-  const status = useQuery({ queryKey: ['ai-status'], queryFn: () => api.get<{ enabled: boolean }>('/ai/status'), staleTime: 60_000 });
+  const status = useAiStatus();
   return (
     <div>
       <PageHeader icon={<Sparkles className="h-7 w-7" />} title="AI helpers"
-        subtitle="Let Claude turn your scribbles into a read-aloud recap, or conjure an NPC when the party wanders somewhere you didn't plan." />
-      {status.data && !status.data.enabled && <SetupCard />}
-      <div className={cx('grid gap-5 xl:grid-cols-2', status.data && !status.data.enabled && 'pointer-events-none opacity-50')}>
+        subtitle="Let AI turn your scribbles into a read-aloud recap, or conjure an NPC when the party wanders somewhere you didn't plan." />
+      {status.data && !status.data.enabled && <AiSetup what="the AI helpers" />}
+      <div className={cx('grid grid-cols-1 gap-5 xl:grid-cols-2', status.data && !status.data.enabled && 'pointer-events-none opacity-50')}>
         <RecapCard />
         <NpcCard />
       </div>
@@ -27,24 +28,6 @@ export default function AiPage() {
   );
 }
 
-function SetupCard() {
-  return (
-    <div className="card mb-5 border-gold/30 p-5">
-      <div className="flex items-start gap-3">
-        <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
-        <div className="text-sm">
-          <p className="font-semibold">Switch on the AI helpers</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted">
-            <li>Create an API key at <span className="text-ink">console.anthropic.com</span> (Settings → API keys).</li>
-            <li>In Railway, open this app's service → <b>Variables</b> → add <code className="rounded bg-white/5 px-1">ANTHROPIC_API_KEY</code> with the key.</li>
-            <li>Railway redeploys automatically. Refresh this page and the helpers light up.</li>
-          </ol>
-          <p className="mt-2 text-xs text-faint">Each recap or NPC costs a few cents of API usage, billed by Anthropic to the key's account.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function RecapCard() {
   const { campaign } = useCampaignCtx();

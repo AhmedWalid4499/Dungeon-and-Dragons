@@ -100,7 +100,7 @@ function DmSettings() {
         </div>
         <div className="card p-5">
           <SectionTitle>Backup</SectionTitle>
-          <p className="mb-3 text-sm text-muted">Download everything (notes, NPCs, quests, encounters, rumours, maps, handouts and their images) as one file. Restore it any time from <b>New campaign → Restore from backup</b>.</p>
+          <p className="mb-3 text-sm text-muted">Download everything (notes, NPCs, quests, encounters, rumours, maps, handouts, the Storybook and the art gallery) as one file. Players’ private notebooks are not included. Restore it any time from <b>New campaign → Restore from backup</b>.</p>
           <a href={`/api/campaigns/${campaign.id}/backup`} download className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface-2 text-sm font-semibold transition hover:border-gold/40">
             <Download className="h-4 w-4" />Download campaign backup
           </a>

@@ -65,7 +65,8 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
-  return <textarea ref={ref} className={cx('field min-h-[80px] resize-y leading-relaxed', className)} {...rest} />;
+  // Only use the default height when the caller didn't pick one (two min-h classes would fight).
+  return <textarea ref={ref} className={cx('field resize-y leading-relaxed', !/(^|\s)min-h-/.test(className ?? '') && 'min-h-[80px]', className)} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
