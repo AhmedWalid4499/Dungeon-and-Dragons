@@ -279,7 +279,7 @@ export function MonsterBrowser({ onAdd, onRoll, addLabel = 'Add', counts }: { on
           <Chip active={f.min === '0' && f.max === '30'} onClick={() => setF({ ...f, min: '0', max: '30' })}>Any CR</Chip>
           <span className="mx-1 h-5 w-px shrink-0 bg-line" />
           <Chip active={f.hb} onClick={() => setF({ ...f, hb: !f.hb })}>Homebrew</Chip>
-          <Link to="/homebrew?new=monster" className="ml-auto shrink-0 self-center text-xs font-semibold text-arcane hover:underline">+ Make your own</Link>
+          <Link to="/homebrew?new=monster" className="-my-2 ml-auto shrink-0 self-center py-2 text-xs font-semibold text-arcane hover:underline">+ Make your own</Link>
         </div>
       </div>
 

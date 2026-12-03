@@ -50,9 +50,9 @@ function Campaigns() {
         }
       />
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-52" />)}</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-52" />)}</div>
       ) : data && data.length === 0 ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <ActionCard icon={<Crown />} title="Be the Dungeon Master" body="Create a campaign, then share its code so friends can join." cta="Create a campaign" onClick={() => setCreating(true)} />
           <ActionCard icon={<UserPlus />} title="Join a friend's table" body="Got a code from your DM? Enter it to join their campaign." cta="Enter a code" onClick={() => setJoining(true)} />
         </div>
@@ -83,7 +83,7 @@ function CampaignGroup({ title, icon, items }: { title: string; icon: React.Reac
   return (
     <section>
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted"><span className="text-gold">{icon}</span>{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((c, i) => <CampaignCard key={c.id} c={c} index={i} />)}
       </div>
     </section>
@@ -176,7 +176,7 @@ function CreateCampaignModal({ open, onClose }: { open: boolean; onClose: () => 
     <Modal open={open} onClose={onClose} title="New campaign">
       <form onSubmit={submit} className="space-y-4">
         <Field label="Campaign name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. The Ashen Crown" required /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Setting / world"><Input value={setting} onChange={(e) => setSetting(e.target.value)} placeholder="e.g. The Shattered Coast" /></Field>
           <Field label="Adventure"><Input value={adventure} onChange={(e) => setAdventure(e.target.value)} placeholder="Homebrew or module" /></Field>
         </div>
@@ -249,11 +249,11 @@ function Characters() {
         actions={<Link to="/characters/new"><Button variant="primary"><Plus className="h-4 w-4" />New character</Button></Link>}
       />
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}</div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}</div>
       ) : !data?.length ? (
         <Empty icon={<Users className="h-6 w-6" />} title="No characters yet" body="Our guided builder handles the maths: modifiers, saves, skills, HP and spell slots." action={<Link to="/characters/new"><Button variant="primary"><Plus className="h-4 w-4" />Create your first hero</Button></Link>} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((c, i) => <CharacterCard key={c.id} c={c} index={i} />)}
         </div>
       )}

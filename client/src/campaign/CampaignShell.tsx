@@ -155,7 +155,7 @@ function Layout() {
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-              className={fullBleed ? 'h-full' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8'}>
+              className={fullBleed ? 'h-full' : 'mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pt-8 xl:pb-8'}>
               <Suspense fallback={<PageLoader />}>
               <Routes location={location}>
                 <Route index element={isDm ? <Dashboard /> : <PlayerOverview />} />
@@ -202,8 +202,8 @@ function Layout() {
           <motion.div className="fixed inset-0 z-40 xl:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-black/60" onClick={() => setMobileTable(false)} />
             <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 400, damping: 40 }}
-              className="absolute inset-x-0 bottom-0 h-[85dvh] overflow-hidden rounded-t-3xl border-t border-line-strong bg-surface">
-              <button onClick={() => setMobileTable(false)} className="absolute right-4 top-4 z-10 text-muted" aria-label="Close"><X className="h-5 w-5" /></button>
+              className="pb-safe absolute inset-x-0 bottom-0 h-[85dvh] overflow-hidden rounded-t-3xl border-t border-line-strong bg-surface">
+              <button onClick={() => setMobileTable(false)} className="absolute right-2 top-2 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-muted hover:text-ink" aria-label="Close"><X className="h-5 w-5" /></button>
               <TablePanel />
             </motion.div>
           </motion.div>
@@ -211,7 +211,7 @@ function Layout() {
       </AnimatePresence>
       {!mobileTable && !fullBleed && (
         <button onClick={() => setMobileTable(true)} aria-label="Dice and chat"
-          className="fixed bottom-5 right-5 z-30 grid h-14 w-14 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-gold-soft to-gold text-[#1b1305] shadow-[0_10px_30px_-8px_rgba(233,180,76,0.7)] transition hover:scale-105 xl:hidden">
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 grid h-14 w-14 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-gold-soft to-gold text-[#1b1305] shadow-[0_10px_30px_-8px_rgba(233,180,76,0.7)] transition hover:scale-105 xl:hidden">
           <Dices className="h-6 w-6" />
         </button>
       )}

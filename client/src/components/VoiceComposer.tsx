@@ -125,7 +125,7 @@ export function VoiceComposer({ open, onClose, campaignId, isDm, defaultSpeaker,
                   <span className="w-16 text-[11px] font-semibold uppercase tracking-wider text-faint">{g}</span>
                   {list.map((v) => (
                     <button key={v.id} type="button" onClick={() => setVoice(v.id)} aria-pressed={voice === v.id} title={v.hint}
-                      className={cx('cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition', voice === v.id ? 'border-gold/50 bg-gold/15 text-gold' : 'border-line text-muted hover:text-ink')}>
+                      className={cx('cursor-pointer rounded-full border px-2.5 py-1 text-xs touch:py-1.5 font-medium transition', voice === v.id ? 'border-gold/50 bg-gold/15 text-gold' : 'border-line text-muted hover:text-ink')}>
                       {v.label}
                     </button>
                   ))}

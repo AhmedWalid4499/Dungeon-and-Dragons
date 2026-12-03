@@ -31,7 +31,8 @@ createRoot(document.getElementById('root')!).render(
           <ConfirmHost />
           <Toaster
             theme="dark"
-            position="bottom-center"
+            // On phones the bottom of the screen holds the tab bar and dice button.
+            position={window.matchMedia('(max-width: 639px)').matches ? 'top-center' : 'bottom-center'}
             toastOptions={{ style: { background: '#171b24', border: '1px solid rgba(255,255,255,0.1)', color: '#e9ebf0' } }}
           />
         </MotionConfig>

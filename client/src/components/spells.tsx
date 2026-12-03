@@ -230,7 +230,7 @@ export function SpellBrowser({
           <Chip active={f.conc} onClick={() => setF({ ...f, conc: !f.conc })}>Concentration</Chip>
           <Chip active={f.ritual} onClick={() => setF({ ...f, ritual: !f.ritual })}>Ritual</Chip>
           <Chip active={!!f.hb} onClick={() => setF({ ...f, hb: !f.hb })}>Homebrew</Chip>
-          <Link to="/homebrew?new=spell" className="ml-auto shrink-0 text-xs font-semibold text-arcane hover:underline">+ Make your own spell</Link>
+          <Link to="/homebrew?new=spell" className="-my-2 ml-auto shrink-0 py-2 text-xs font-semibold text-arcane hover:underline">+ Make your own spell</Link>
         </div>
       </div>
 
@@ -295,7 +295,7 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        'shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition',
+        'shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs touch:py-1.5 font-semibold transition',
         active ? 'border-gold/50 bg-gold/15 text-gold' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink',
       )}
     >

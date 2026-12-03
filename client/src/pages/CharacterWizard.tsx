@@ -205,7 +205,7 @@ export default function CharacterWizard() {
       <AnimatePresence mode="wait" custom={dir}>
         <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -30 }} transition={{ duration: 0.22 }}>
           {step === 0 && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {Object.values(CLASSES).map((c) => (
                 <ChoiceCard key={c.name} active={className === c.name} onClick={() => pickClass(c.name)} icon={c.icon} title={c.name} body={c.blurb}
                   meta={[`d${c.hitDie} hit die`, c.primary, c.caster !== 'none' ? 'Spellcaster' : 'Martial']} />
@@ -215,7 +215,7 @@ export default function CharacterWizard() {
           )}
 
           {step === 1 && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {Object.values(SPECIES).map((s) => (
                 <ChoiceCard key={s.name} active={species === s.name} onClick={() => setSpecies(s.name)} icon={s.icon} title={s.name}
                   body={s.traits.length ? s.traits.join(' · ') : 'Homebrew species: add your own traits on the sheet.'} meta={[`Speed ${s.speed} ft`, s.size]} />
@@ -226,7 +226,7 @@ export default function CharacterWizard() {
 
           {step === 2 && (
             <div className="space-y-6">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {Object.values(BACKGROUNDS).map((b) => (
                   <ChoiceCard key={b.name} active={background === b.name} onClick={() => pickBackground(b.name)} title={b.name} body={b.blurb}
                     meta={b.skills === 'any' ? ['Any 2 skills'] : b.skills.map((s) => SKILLS[s].name)} />
@@ -242,7 +242,7 @@ export default function CharacterWizard() {
                   <Segmented size="sm" value={bonusMode} onChange={setBonusMode} options={[{ value: '2-1', label: '+2 / +1' }, { value: '1-1-1', label: '+1 / +1 / +1' }]} />
                 </div>
                 {bonusMode === '2-1' ? (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="+2 to">
                       <Select value={plus2} onChange={(e) => { const v = e.target.value as Ability; setPlus2(v); if (v === plus1) setPlus1(bgAbilities.find((a) => a !== v)!); }}>
                         {bgAbilities.map((a) => <option key={a} value={a}>{ABILITY_NAMES[a]}</option>)}
@@ -302,7 +302,7 @@ export default function CharacterWizard() {
                   ))}
                 </div>
               )}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {ABILITIES.map((a) => {
                   const fin = finalScores[a];
                   const isSave = cls.saves.includes(a);
@@ -369,10 +369,10 @@ export default function CharacterWizard() {
           )}
 
           {step === 5 && (
-            <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="card space-y-4 p-5">
                 <Field label="Character name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Brann Ironvale" /></Field>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Field label="Alignment">
                     <Select value={alignment} onChange={(e) => setAlignment(e.target.value)}>{ALIGNMENTS.map((a) => <option key={a}>{a}</option>)}</Select>
                   </Field>

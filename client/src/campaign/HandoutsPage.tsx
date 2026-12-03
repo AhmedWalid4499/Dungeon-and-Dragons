@@ -32,7 +32,7 @@ export default function HandoutsPage() {
           body={isDm ? 'Upload an image or write a letter. It stays hidden until you reveal it.' : 'When the DM hands you something, it appears here (and pops up on your screen).'}
           action={isDm && <Button variant="primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" />Create one</Button>} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((h) => <HandoutCard key={h.id} h={h} onOpen={() => setViewing(h)} onEdit={() => setEditing(h)} />)}
         </div>
       )}
@@ -222,7 +222,7 @@ function EditorBody({ handout, onClose }: { handout: Handout | null; onClose: ()
               const on = chosen.includes(p.userId);
               return (
                 <button type="button" key={p.userId} aria-pressed={on} onClick={() => setChosen(on ? chosen.filter((u) => u !== p.userId) : [...chosen, p.userId])}
-                  className={cx('cursor-pointer rounded-full border px-3 py-1 text-sm', on ? 'border-gold/50 bg-gold/15 text-gold' : 'border-line text-muted hover:text-ink')}>
+                  className={cx('cursor-pointer rounded-full border px-3 py-1 text-sm touch:py-1.5', on ? 'border-gold/50 bg-gold/15 text-gold' : 'border-line text-muted hover:text-ink')}>
                   {p.character?.name ?? p.displayName}
                 </button>
               );

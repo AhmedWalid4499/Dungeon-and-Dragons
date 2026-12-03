@@ -13,7 +13,7 @@ export default function RulesPage() {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rules… (e.g. prone, cover)" className="pl-9" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4">
           <div className="card p-5">
             <SectionTitle>Difficulty class</SectionTitle>

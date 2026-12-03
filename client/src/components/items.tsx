@@ -138,7 +138,7 @@ export function ItemBrowser({ onPick, counts }: { onPick?: (it: SrdItem) => void
           {ITEM_CATS.map((c) => <Chip key={c} active={cat === c} onClick={() => { setCat(c); if (c !== 'Magic') setRarity(''); }}>{CAT_LABEL[c]}</Chip>)}
           <span className="mx-1 h-5 w-px shrink-0 bg-line" />
           <Chip active={hb} onClick={() => setHb(!hb)}>Homebrew</Chip>
-          <Link to="/homebrew?new=item" className="ml-auto shrink-0 text-xs font-semibold text-arcane hover:underline">+ Make your own item</Link>
+          <Link to="/homebrew?new=item" className="-my-2 ml-auto shrink-0 py-2 text-xs font-semibold text-arcane hover:underline">+ Make your own item</Link>
         </div>
       </div>
       <div className="mt-3 text-xs text-faint">{isLoading ? 'Loading the armoury…' : `${list.length} item${list.length === 1 ? '' : 's'}${list.length > shown.length ? ` (showing ${shown.length}, search to narrow)` : ''}`}</div>

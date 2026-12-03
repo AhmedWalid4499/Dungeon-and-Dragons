@@ -34,18 +34,18 @@ export default function TablePanel() {
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-line p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-2 max-xl:pr-10">
           <h2 className="heading text-sm font-bold tracking-wider"><span className="gold-text">THE TABLE</span></h2>
           <div className="flex items-center gap-2">
             <button onClick={() => setFilter(filter === 'all' ? 'whispers' : 'all')} aria-pressed={filter === 'whispers'}
-              className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase', filter === 'whispers' ? 'border-whisper/50 bg-whisper/15 text-whisper' : 'border-line text-faint hover:text-muted')}>
+              className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase touch:px-2.5 touch:py-1.5', filter === 'whispers' ? 'border-whisper/50 bg-whisper/15 text-whisper' : 'border-line text-faint hover:text-muted')}>
               <VenetianMask className="h-3 w-3" />Whispers
             </button>
             <button onClick={() => setSpeaking(true)} title="Speak in character with an AI voice"
-              className="flex cursor-pointer items-center gap-1 rounded-full border border-gold/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold hover:bg-gold/10">
+              className="flex cursor-pointer items-center gap-1 rounded-full border border-gold/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold hover:bg-gold/10 touch:px-2.5 touch:py-1.5">
               <Mic className="h-3 w-3" />Speak
             </button>
-            <span className="text-xs text-muted">{online.length} online</span>
+            <span className="whitespace-nowrap text-xs text-muted">{online.length} online</span>
           </div>
         </div>
         <DiceTray />

@@ -42,7 +42,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex shrink-0 select-none items-center whitespace-nowrap transition duration-150 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+        // A caller that passes `hidden` (e.g. "hidden sm:inline-flex") sets the display itself;
+        // otherwise our inline-flex would win and the button would show on phones.
+        !/(^|\s)hidden(\s|$)/.test(className ?? '') && 'inline-flex',
+        'shrink-0 select-none items-center whitespace-nowrap transition duration-150 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
         variants[variant],
         sizes[size],
         className,
@@ -87,7 +90,7 @@ export function Field({ label, hint, children, className }: { label: string; hin
 
 export function Toggle({ checked, onChange, label, size = 'md' }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; size?: 'sm' | 'md' }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-ink">
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="inline-flex cursor-pointer items-center gap-2.5 text-left text-sm text-ink touch:min-h-10">
       <span className={cx('relative inline-flex shrink-0 rounded-full transition', size === 'sm' ? 'h-5 w-9' : 'h-6 w-11', checked ? 'bg-gold' : 'bg-surface-3 border border-line-strong')}>
         <motion.span
           layout
@@ -108,7 +111,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={cx('relative cursor-pointer rounded-lg font-medium transition', size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-sm', value === o.value ? 'text-ink' : 'text-muted hover:text-ink')}
+          className={cx('relative cursor-pointer rounded-lg font-medium transition', size === 'sm' ? 'px-2.5 py-1 text-xs touch:py-2' : 'px-3.5 py-1.5 text-sm touch:py-2', value === o.value ? 'text-ink' : 'text-muted hover:text-ink')}
         >
           {value === o.value && <motion.span layoutId={`seg-${options.map((x) => x.value).join()}`} className="absolute inset-0 rounded-lg bg-surface-3 shadow-sm ring-1 ring-line-strong" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
           <span className="relative">{o.label}</span>

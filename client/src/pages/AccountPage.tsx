@@ -16,7 +16,7 @@ export default function AccountPage() {
   return (
     <div className="space-y-8">
       <PageHeader icon={<UserRound className="h-6 w-6" />} title="Your account" subtitle={`Signed in as @${me.username}`} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ProfileCard me={me} />
         <PasswordCard />
         <AppSettingsCard />
@@ -112,7 +112,7 @@ function PasswordCard() {
         <Field label="Current password">
           <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="New password">
             <Input type="password" autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} placeholder="8+ characters" required />
           </Field>

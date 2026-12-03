@@ -37,7 +37,7 @@ export default function PlayerOverview() {
         </Link>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* My character */}
         <div className="card p-5">
           <SectionTitle icon={<Shield className="h-4 w-4" />}>Your hero</SectionTitle>
@@ -66,7 +66,7 @@ export default function PlayerOverview() {
         {/* Story so far */}
         <div className="card relative overflow-hidden p-5 lg:col-span-2">
           <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-arcane/10 blur-3xl" />
-          <SectionTitle icon={<ScrollText className="h-4 w-4" />} action={<Link to={`${base}/sessions`} className="text-xs text-gold hover:underline">Full journal →</Link>}>Previously…</SectionTitle>
+          <SectionTitle icon={<ScrollText className="h-4 w-4" />} action={<Link to={`${base}/sessions`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">Full journal →</Link>}>Previously…</SectionTitle>
           {latest ? (
             <div className="relative">
               <div className="flex flex-wrap items-baseline gap-x-3">
@@ -83,9 +83,9 @@ export default function PlayerOverview() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className={cx('card p-5', next?.soon && 'border-gold/40 bg-gold/[0.05]')}>
-          <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="text-xs text-gold hover:underline">RSVP →</Link>}>Next session</SectionTitle>
+          <SectionTitle icon={<CalendarClock className="h-4 w-4" />} action={<Link to={`${base}/schedule`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">RSVP →</Link>}>Next session</SectionTitle>
           {next ? (
             <>
               <div className={cx('text-2xl font-bold', next.soon && 'text-gold')}>{next.past ? 'To be announced' : next.label}</div>
@@ -95,7 +95,7 @@ export default function PlayerOverview() {
           {d.usualTime && <div className="mt-2 text-xs text-faint">Usually {d.usualTime}</div>}
         </div>
         <div className="card p-5">
-          <SectionTitle icon={<BookOpen className="h-4 w-4" />} action={<Link to={`${base}/quests`} className="text-xs text-gold hover:underline">All →</Link>}>Active quests</SectionTitle>
+          <SectionTitle icon={<BookOpen className="h-4 w-4" />} action={<Link to={`${base}/quests`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">All →</Link>}>Active quests</SectionTitle>
           {quests.length ? (
             <ul className="space-y-2">
               {quests.slice(0, 5).map((q) => (
@@ -105,7 +105,7 @@ export default function PlayerOverview() {
           ) : <p className="text-sm text-muted">No active quests.</p>}
         </div>
         <div className="card p-5">
-          <SectionTitle icon={<Users className="h-4 w-4" />} action={<Link to={`${base}/party`} className="text-xs text-gold hover:underline">Party →</Link>}>Your party</SectionTitle>
+          <SectionTitle icon={<Users className="h-4 w-4" />} action={<Link to={`${base}/party`} className="-my-2 inline-block py-2 text-xs text-gold hover:underline">Party →</Link>}>Your party</SectionTitle>
           <div className="space-y-2">
             {party.map((m, i) => (
               <motion.div key={m.userId} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="flex items-center gap-3">

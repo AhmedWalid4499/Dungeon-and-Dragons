@@ -3,6 +3,9 @@
 @import '@fontsource/cinzel/600.css';
 @import '@fontsource/cinzel/700.css';
 
+/* Phones and tablets: `touch:` classes apply where the pointer is a finger. */
+@custom-variant touch (@media (pointer: coarse));
+
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Cinzel', Georgia, serif;
@@ -125,6 +128,17 @@
   background-position: 0 0, 3px 5px;
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.55);
 }
+
+/* ---------- phones ---------- */
+@media (pointer: coarse), (max-width: 639px) {
+  /* iPhone zooms the whole page into any box with text smaller than 16px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([class*='text-lg']):not([class*='text-xl']):not([class*='text-2xl']):not([class*='text-3xl']),
+  select, textarea {
+    font-size: 16px !important;
+  }
+}
+/* Room for the phone's home bar under fixed bars. */
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
 
 /* ---------- printing (character sheet PDF) ---------- */
 @media print {
