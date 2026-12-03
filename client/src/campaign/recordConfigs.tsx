@@ -1,6 +1,7 @@
 import { BookOpen, Coins, Map, ScrollText, Spline, UserRound, type LucideIcon } from 'lucide-react';
 import type { CampaignRecord, RecordKind } from '@shared/types';
 import type { Tone } from '../components/ui';
+import { VOICES } from '@shared/voices';
 import { formatDate } from '../lib/format';
 
 export interface FieldDef {
@@ -113,6 +114,7 @@ export const CONFIGS: Record<ListKind, KindConfig> = {
       { key: 'status', label: 'Status', type: 'select', options: ['Alive', 'Dead', 'Missing', 'Unknown'] },
       { key: 'firstSeen', label: 'First seen (session)', type: 'number' },
       { key: 'voice', label: 'Voice / mannerism', type: 'text', wide: true },
+      { key: 'aiVoice', label: 'AI voice (for “Speak in character”)', type: 'select', options: ['', ...VOICES.map((v) => `${v.label} (${v.group.toLowerCase()})`)], dmOnly: true },
       { key: 'known', label: 'What the party knows', type: 'textarea', wide: true },
       { key: 'secrets', label: 'Secrets', type: 'textarea', dmOnly: true, wide: true },
     ],

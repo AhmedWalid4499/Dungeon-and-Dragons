@@ -2,16 +2,23 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { ChevronDown, Gem, Hammer, Package, Plus, Search, Shield, Sparkles, Swords, Target, Wand2, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { SrdItem } from '@shared/types';
-import { Chip } from './spells';
+import { Chip, HomebrewBadge, HomebrewByline } from './spells';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Input, Select, cx } from './ui';
+import { toItem, useMerged } from '../lib/homebrew';
 
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+/** The SRD equipment list (loaded only when first needed) plus any homebrew items you can see. */
 export function useItems() {
-  return useQuery({
+  const q = useQuery({
     queryKey: ['srd-items'],
     queryFn: () => import('../data/srd-items.json').then((m) => m.default as unknown as SrdItem[]),
     staleTime: Infinity,
     gcTime: Infinity,
   });
+  const data = useMerged(q.data, 'item', toItem, byName);
+  return { data, isLoading: q.isLoading, error: q.error };
 }
 
 export function useItemIndex() {
@@ -76,6 +83,7 @@ export function ItemDetails({ it }: { it: SrdItem }) {
   if (it.weight) facts.push(['Weight', `${it.weight} lb`]);
   return (
     <div className="space-y-2 text-sm">
+      <HomebrewByline tag={it.homebrew} />
       {facts.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           {facts.map(([k, v]) => (
@@ -93,6 +101,7 @@ export function ItemBrowser({ onPick, counts }: { onPick?: (it: SrdItem) => void
   const { data, isLoading } = useItems();
   const [qRaw, setQ] = useState('');
   const [cat, setCat] = useState<string>('');
+  const [hb, setHb] = useState(false);
   const [rarity, setRarity] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const q = useDeferredValue(qRaw.trim().toLowerCase());
@@ -101,10 +110,11 @@ export function ItemBrowser({ onPick, counts }: { onPick?: (it: SrdItem) => void
       (data ?? []).filter(
         (it) =>
           (!cat || it.cat === cat) &&
+          (!hb || !!it.homebrew) &&
           (!rarity || (it.rarity || '').startsWith(rarity)) &&
           (!q || it.name.toLowerCase().includes(q) || (q.length > 3 && (it.desc || '').toLowerCase().includes(q))),
       ),
-    [data, cat, rarity, q],
+    [data, cat, hb, rarity, q],
   );
   const shown = list.slice(0, 150);
   return (
@@ -126,6 +136,9 @@ export function ItemBrowser({ onPick, counts }: { onPick?: (it: SrdItem) => void
         <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
           <Chip active={!cat} onClick={() => setCat('')}>All</Chip>
           {ITEM_CATS.map((c) => <Chip key={c} active={cat === c} onClick={() => { setCat(c); if (c !== 'Magic') setRarity(''); }}>{CAT_LABEL[c]}</Chip>)}
+          <span className="mx-1 h-5 w-px shrink-0 bg-line" />
+          <Chip active={hb} onClick={() => setHb(!hb)}>Homebrew</Chip>
+          <Link to="/homebrew?new=item" className="ml-auto shrink-0 text-xs font-semibold text-arcane hover:underline">+ Make your own item</Link>
         </div>
       </div>
       <div className="mt-3 text-xs text-faint">{isLoading ? 'Loading the armoury…' : `${list.length} item${list.length === 1 ? '' : 's'}${list.length > shown.length ? ` (showing ${shown.length}, search to narrow)` : ''}`}</div>
@@ -140,6 +153,7 @@ export function ItemBrowser({ onPick, counts }: { onPick?: (it: SrdItem) => void
                 <button className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setOpen(isOpen ? null : it.id)} aria-expanded={isOpen}>
                   <div className="flex items-center gap-2">
                     <span className="truncate font-medium">{it.name}</span>
+                    {it.homebrew && <HomebrewBadge tag={it.homebrew} />}
                     {it.attune && <Badge tone="arcane">Attune</Badge>}
                     {n > 0 && <Badge tone="gold">×{n}</Badge>}
                   </div>

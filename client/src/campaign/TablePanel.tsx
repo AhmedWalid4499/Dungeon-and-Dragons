@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EyeOff, MessagesSquare, VenetianMask } from 'lucide-react';
-import { useFeed } from '../lib/queries';
+import { EyeOff, MessagesSquare, Mic, Pause, Play, VenetianMask } from 'lucide-react';
+import { useFeed, useRecordsOf } from '../lib/queries';
+import { clipUrl, playClip, stopClip, usePlayingClip } from '../lib/voice';
+import { VoiceComposer } from '../components/VoiceComposer';
+import { voiceLabel } from '@shared/voices';
 import { timeAgo } from '../lib/format';
 import { ChatInput, DiceTray, RollBreakdown, RollTotal } from '../components/dice';
 import { Avatar, cx } from '../components/ui';
@@ -15,6 +18,8 @@ export default function TablePanel() {
   const mine = campaign.members.find((m) => m.userId === me.id);
   const [to, setTo] = useState('');
   const [filter, setFilter] = useState<'all' | 'whispers'>('all');
+  const [speaking, setSpeaking] = useState(false);
+  const { data: npcs } = useRecordsOf(campaign.id, 'npc');
   const targets = isDm
     ? campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, label: m.character ? `${m.character.name} (${m.displayName})` : m.displayName }))
     : [{ id: campaign.dmId, label: `${campaign.dmName} (DM)` }];
@@ -35,6 +40,10 @@ export default function TablePanel() {
             <button onClick={() => setFilter(filter === 'all' ? 'whispers' : 'all')} aria-pressed={filter === 'whispers'}
               className={cx('flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase', filter === 'whispers' ? 'border-whisper/50 bg-whisper/15 text-whisper' : 'border-line text-faint hover:text-muted')}>
               <VenetianMask className="h-3 w-3" />Whispers
+            </button>
+            <button onClick={() => setSpeaking(true)} title="Speak in character with an AI voice"
+              className="flex cursor-pointer items-center gap-1 rounded-full border border-gold/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold hover:bg-gold/10">
+              <Mic className="h-3 w-3" />Speak
             </button>
             <span className="text-xs text-muted">{online.length} online</span>
           </div>
@@ -64,6 +73,10 @@ export default function TablePanel() {
         <ChatInput campaignId={campaign.id} characterName={isDm ? undefined : mine?.character?.name} to={to || null}
           placeholder={target ? `Whisper to ${target.label.split(' (')[0]}… (/r rolls go to the whole table)` : undefined} />
       </div>
+      {speaking && (
+        <VoiceComposer open onClose={() => setSpeaking(false)} campaignId={campaign.id} isDm={isDm}
+          defaultSpeaker={isDm ? undefined : mine?.character?.name} npcs={npcs ?? []} />
+      )}
     </div>
   );
 }
@@ -92,7 +105,9 @@ function FeedRow({ item, mine, dmId, onReply }: { item: FeedItem; mine: boolean;
         )}
         <span className="ml-auto shrink-0 text-[10px] text-faint">{timeAgo(item.createdAt)}</span>
       </div>
-      {item.type === 'chat' ? (
+      {item.type === 'voice' && item.data.voice ? (
+        <VoiceLine item={item} />
+      ) : item.type === 'chat' ? (
         <p className="whitespace-pre-wrap break-words text-sm">{item.data.text}</p>
       ) : item.data.roll ? (
         <div className="flex items-center gap-3">
@@ -104,5 +119,24 @@ function FeedRow({ item, mine, dmId, onReply }: { item: FeedItem; mine: boolean;
         </div>
       ) : null}
     </motion.div>
+  );
+}
+
+function VoiceLine({ item }: { item: FeedItem }) {
+  const url = clipUrl(item.campaignId, item.data.voice!.clipId);
+  const playing = usePlayingClip() === url;
+  return (
+    <div className="flex items-start gap-3">
+      <button onClick={() => (playing ? stopClip() : playClip(url))} aria-label={playing ? 'Stop' : 'Play voice line'}
+        className={cx('grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border transition', playing ? 'border-gold bg-gold/20 text-gold' : 'border-gold/40 text-gold hover:bg-gold/10')}>
+        {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="whitespace-pre-wrap break-words text-sm italic">“{item.data.text}”</p>
+        <p className="mt-1 text-[10px] uppercase tracking-wider text-faint">
+          AI voice · {voiceLabel(item.data.voice!.voice)}{item.data.label ? ` · ${item.data.label}` : ''}
+        </p>
+      </div>
+    </div>
   );
 }

@@ -27,6 +27,15 @@ export const api = {
   patch: <T>(url: string, body?: unknown) => request<T>('PATCH', url, body ?? {}),
   put: <T>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),
   del: <T>(url: string) => request<T>('DELETE', url),
+  /** POST JSON and get a file back (e.g. a voice preview). */
+  postBlob: async (url: string, body: unknown): Promise<Blob> => {
+    const res = await fetch(`/api${url}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const data: any = await res.json().catch(() => null);
+      throw new ApiError(res.status, data?.error || `Request failed (${res.status})`);
+    }
+    return res.blob();
+  },
   /** Upload a file as the raw request body. */
   upload: async <T>(url: string, file: Blob): Promise<T> => {
     const res = await fetch(`/api${url}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
